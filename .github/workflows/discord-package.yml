@@ -1,0 +1,45 @@
+name: Publish Discord module
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'distribution/SoundCloud-Discord.zip'
+      - 'distribution/discord-version.txt'
+      - '.github/workflows/discord-package.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    if: github.repository == 'okeydw/SoundCloud-Android' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
+        with:
+          version: '1.3.0'
+      - name: Publish and verify module
+        working-directory: distribution
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version=$(cat discord-version.txt)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          repo=ghcr.io/okeydw/soundcloud-android-discord
+          digest=$(sha256sum SoundCloud-Discord.zip | cut -d' ' -f1)
+          echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          oras push "$repo:sha256-$digest" \
+            --artifact-type application/vnd.scd.discord-presence.v1 \
+            --annotation "org.opencontainers.image.source=https://github.com/okeydw/SoundCloud-Android" \
+            --annotation "org.opencontainers.image.description=Discord Rich Presence for SoundCloud Android Full and Lite" \
+            SoundCloud-Discord.zip:application/zip
+          oras tag "$repo:sha256-$digest" "$version"
+          oras manifest fetch "$repo:$version" | jq -e --arg hash "sha256:$digest" \
+            '.layers | length == 1 and .[0].digest == $hash and .[0].mediaType == "application/zip"'

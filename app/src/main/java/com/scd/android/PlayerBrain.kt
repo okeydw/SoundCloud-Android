@@ -1,6 +1,7 @@
 package com.scd.android
 
 import android.content.Context
+import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -9,6 +10,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(UnstableApi::class)
 internal class PlayerBrain(
     private val context: Context,
     private val player: PlaybackDecks,
@@ -98,7 +101,6 @@ internal class PlayerBrain(
     private fun playableFile(urn: String): java.io.File? =
         Downloads.fileFor(urn).takeIf { urn !in localFailed && Downloads.isDownloaded(urn) && Downloads.looksLikeAudio(it) }
 
-    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun start() {
         Downloads.onFileMoved = { urn, old, new ->
             val current = player.currentMediaItemIndex

@@ -4,6 +4,8 @@ import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -35,6 +37,7 @@ internal suspend fun measurePlayback(item: androidx.media3.common.MediaItem, fac
         }
     }
 
+@OptIn(UnstableApi::class)
 private class PlaybackReadSource(
     private val uri: android.net.Uri,
     private val factory: androidx.media3.datasource.DataSource.Factory,

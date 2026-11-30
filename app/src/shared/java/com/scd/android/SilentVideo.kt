@@ -2,11 +2,13 @@ package com.scd.android
 
 import android.graphics.Matrix
 import android.view.TextureView
+import androidx.annotation.OptIn
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.*
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -15,6 +17,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 @Composable
+@OptIn(UnstableApi::class)
 internal fun SilentVideo(stream: CoverStream, modifier: Modifier, urn: String, held: Boolean, onFirstFrame: () -> Unit, failed: () -> Unit) {
     val context = LocalContext.current
     val player = remember(stream) {

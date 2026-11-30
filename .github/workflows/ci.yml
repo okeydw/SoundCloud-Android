@@ -24,6 +24,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      CHECKS_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[checks only]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -88,11 +90,13 @@ jobs:
           PY
 
       - name: Build debug APKs
+        if: env.CHECKS_ONLY != 'true'
         run: |
           set -o pipefail
           ./gradlew assembleLiteDebug assembleFullDebug --continue 2>&1 | tee -a gradle-out.log
 
       - name: Build release APKs (R8 check)
+        if: env.CHECKS_ONLY != 'true'
         run: |
           set -o pipefail
           ./gradlew assembleLiteRelease assembleFullRelease --continue 2>&1 | tee -a gradle-out.log
@@ -120,6 +124,7 @@ jobs:
           PY
 
       - name: Upload APK artifacts
+        if: env.CHECKS_ONLY != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: app-debug

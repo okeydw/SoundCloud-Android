@@ -1,12 +1,15 @@
 package com.scd.android
 
 import android.net.Uri
+import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 import java.io.EOFException
 
+@OptIn(UnstableApi::class)
 internal class VideoRangeSource(factory: DataSource.Factory, private val total: Long) : DataSource {
     private val http = factory.createDataSource()
     private var spec: DataSpec? = null

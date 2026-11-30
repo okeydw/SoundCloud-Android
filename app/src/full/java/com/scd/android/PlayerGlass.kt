@@ -705,14 +705,14 @@ private fun ImmersiveBackdrop(model: Any?) {
 @Composable
 private fun ImmersiveVeil() {
     val p = LocalGlass.current
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to p.bg.copy(alpha = 0.35f),
-                    0.32f to p.bg.copy(alpha = 0.05f),
-                    0.55f to p.bg.copy(alpha = 0.45f),
-                    1f to p.bg.copy(alpha = 0.94f),
-                ),
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                0f to p.bg.copy(alpha = 0.35f),
+                0.32f to p.bg.copy(alpha = 0.05f),
+                0.55f to p.bg.copy(alpha = 0.45f),
+                1f to p.bg.copy(alpha = 0.94f),
             ),
-        )
+        ),
+    )
 }

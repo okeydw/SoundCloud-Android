@@ -1,24 +1,19 @@
 package com.scd.android
 
 import android.net.Uri
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.core.graphics.drawable.toBitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -28,13 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,46 +34,32 @@ object Motion {
 
 }
 
-@Composable
-private fun IconPreview(id: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    Column(Modifier.width(76.dp).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .size(64.dp)
-                .clip(shape)
-                .background(if (id == LauncherIcons.BLUE) Color(0xFF0048FF) else Color.Transparent)
-                .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, shape),
-        ) {
-            when (id) {
-                LauncherIcons.VIOLET -> {
-                    Image(painterResource(R.drawable.ic_launcher_full_background), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    Image(painterResource(R.drawable.ic_launcher_full_foreground), null, Modifier.fillMaxSize())
-                }
-                LauncherIcons.ORANGE -> {
-                    Image(painterResource(R.drawable.ic_launcher_orange_background), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    Image(painterResource(R.drawable.ic_launcher_orange_foreground), null, Modifier.fillMaxSize())
-                }
-                else -> Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.fillMaxSize())
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            stringResource(
-                when (id) {
-                    LauncherIcons.VIOLET -> R.string.icon_violet
-                    LauncherIcons.ORANGE -> R.string.icon_orange
-                    else -> R.string.icon_blue
-                },
-            ),
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-        )
-    }
-}
+private val launcherArtwork = mapOf(
+    "aurora" to R.drawable.launcher_aurora,
+    "cassette" to R.drawable.launcher_cassette,
+    "cat" to R.drawable.launcher_cat,
+    "classic" to R.drawable.launcher_classic,
+    "dusk" to R.drawable.launcher_dusk,
+    "ember" to R.drawable.launcher_ember,
+    "glass" to R.drawable.launcher_glass,
+    "gold" to R.drawable.launcher_gold,
+    "holo" to R.drawable.launcher_holo,
+    "jelly" to R.drawable.launcher_jelly,
+    "mono" to R.drawable.launcher_mono,
+    "moon" to R.drawable.launcher_moon,
+    "neon" to R.drawable.launcher_neon,
+    "paper" to R.drawable.launcher_paper,
+    "phones" to R.drawable.launcher_phones,
+    "pixel" to R.drawable.launcher_pixel,
+    "porcelain" to R.drawable.launcher_porcelain,
+    "sakura" to R.drawable.launcher_sakura,
+    "synthwave" to R.drawable.launcher_synthwave,
+    "vinyl" to R.drawable.launcher_vinyl,
+    "wave" to R.drawable.launcher_wave,
+)
 
 @Composable
-fun LauncherIconDialog(onDismiss: () -> Unit) {
+internal fun LauncherIconGallery() {
     val context = LocalContext.current
     var current by remember { mutableStateOf(LauncherIcons.current(context)) }
     var source by remember { mutableStateOf<Uri?>(null) }
@@ -103,44 +79,41 @@ fun LauncherIconDialog(onDismiss: () -> Unit) {
                 android.widget.Toast.LENGTH_LONG,
             ).show()
         }
-        return
     }
-    AppDialog(onDismiss) {
-        Column(Modifier.padding(24.dp)) {
-            Text(stringResource(R.string.icon_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                stringResource(R.string.icon_hint),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                LauncherIcons.all.forEach { id ->
-                    IconPreview(id, current == id) {
-                        if (LauncherIcons.apply(context, id)) {
-                            current = id
-                            android.widget.Toast.makeText(context, context.getString(R.string.icon_changed), android.widget.Toast.LENGTH_LONG).show()
-                        }
-                    }
-                }
+    Text(stringResource(R.string.icon_title), modifier = Modifier.settingsAnchor(stringResource(R.string.icon_title)), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(6.dp))
+    Text(
+        stringResource(R.string.icon_hint),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Spacer(Modifier.height(14.dp))
+    Text(stringResource(LauncherIcons.labels.getValue(current)), style = MaterialTheme.typography.labelLarge)
+    Spacer(Modifier.height(8.dp))
+    AppIconGrid {
+        LauncherIcons.labels.forEach { (id, title) ->
+            val image = launcherArtwork[id]
+            val preview = if (image != null) androidx.compose.ui.res.painterResource(image) else remember(context, id) {
+                BitmapPainter(LauncherIcons.preview(context, id).toBitmap(144, 144).asImageBitmap())
             }
-            Spacer(Modifier.height(16.dp))
-            if (LauncherIcons.canPin(context)) {
-                OutlinedButton(onClick = { runCatching { picker.launch("image/*") } }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.icon_custom))
+            AppIconTile(preview, stringResource(title), current == id, adaptiveBackground = image != null) {
+                if (LauncherIcons.apply(context, id)) {
+                    current = id
+                    android.widget.Toast.makeText(context, context.getString(R.string.icon_changed), android.widget.Toast.LENGTH_LONG).show()
                 }
-                Text(
-                    stringResource(R.string.icon_custom_hint),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            Row {
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cd_close)) }
             }
         }
+    }
+    Spacer(Modifier.height(16.dp))
+    if (LauncherIcons.canPin(context)) {
+        OutlinedButton(onClick = { runCatching { picker.launch("image/*") } }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.icon_custom))
+        }
+        Text(
+            stringResource(R.string.icon_custom_hint),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }

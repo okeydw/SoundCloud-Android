@@ -44,6 +44,76 @@ Ohne Werbung · Ohne Captcha · Ohne Zensur
 </a>
 </p>
 
+![App-Überblick · SoundCloud Android](../screenshots/overview/poster-de.webp)
+
+## Clips im immersiven Player
+
+Spiele Musikvideos anstelle des Covers oder als Hintergrund im Player ab.
+
+![Clips im immersiven Player](../screenshots/full/immersive-video-player.gif)
+
+## Weitere Ansichten
+
+<table>
+<tr>
+<td width="50%"><a href="../screenshots/full/live-wave-player.jpg"><img src="../screenshots/overview/wave.webp" width="100%" alt="Live-Welle" /></a><br><strong>Live-Welle</strong></td>
+<td width="50%"><a href="../screenshots/full/music-discovery.jpg"><img src="../screenshots/overview/discovery.webp" width="100%" alt="Musik entdecken" /></a><br><strong>Musik entdecken</strong></td>
+</tr>
+<tr>
+<td width="50%"><a href="../screenshots/full/profile-playlists.jpg"><img src="../screenshots/overview/library.webp" width="100%" alt="Playlists und Miniplayer" /></a><br><strong>Playlists und Miniplayer</strong></td>
+<td width="50%"><a href="../screenshots/full/listening-statistics.jpg"><img src="../screenshots/overview/stats.webp" width="100%" alt="Hörstatistik" /></a><br><strong>Hörstatistik</strong></td>
+</tr>
+<tr>
+<td width="50%"><a href="../screenshots/full/appearance-settings.jpg"><img src="../screenshots/overview/appearance.webp" width="100%" alt="Darstellung" /></a><br><strong>Darstellung</strong></td>
+<td width="50%"><a href="../screenshots/full/equalizer.png"><img src="../screenshots/overview/equalizer.webp" width="100%" alt="Equalizer" /></a><br><strong>Equalizer</strong></td>
+</tr>
+</table>
+
+### Full / Lite
+
+![SoundCloud Full / SoundCloud Lite](../screenshots/overview/full-and-lite.webp)
+
+> Hintergrund-, Akzent- und Textfarbe lassen sich per RGB-Palette ändern. Außerdem kannst du ein Hintergrundbild und Effekte hinzufügen.
+
+<details>
+<summary>SoundCloud Full</summary>
+
+<p align="center">
+<a href="../screenshots/full/personal-wave.jpg"><img src="../screenshots/full/personal-wave.jpg" width="31%" alt="Welle" /></a>
+<a href="../screenshots/full/now-playing.jpg"><img src="../screenshots/full/now-playing.jpg" width="31%" alt="Player" /></a>
+<a href="../screenshots/full/profile-playlists.jpg"><img src="../screenshots/full/profile-playlists.jpg" width="31%" alt="Playlists" /></a>
+</p>
+<p align="center">
+<a href="../screenshots/full/music-discovery.jpg"><img src="../screenshots/full/music-discovery.jpg" width="31%" alt="Genres entdecken" /></a>
+<a href="../screenshots/full/track-search-results.jpg"><img src="../screenshots/full/track-search-results.jpg" width="31%" alt="Suchergebnisse" /></a>
+<a href="../screenshots/full/live-wave-player.jpg"><img src="../screenshots/full/live-wave-player.jpg" width="31%" alt="Live-Welle" /></a>
+</p>
+<p align="center">
+<a href="../screenshots/full/listening-statistics.jpg"><img src="../screenshots/full/listening-statistics.jpg" width="31%" alt="Hörstatistik" /></a>
+<a href="../screenshots/full/appearance-settings.jpg"><img src="../screenshots/full/appearance-settings.jpg" width="31%" alt="Darstellung" /></a>
+<a href="../screenshots/full/equalizer.png"><img src="../screenshots/full/equalizer.png" width="31%" alt="Equalizer" /></a>
+</p>
+
+</details>
+
+<details>
+<summary>Lite-Screenshots</summary>
+
+<p align="center">
+<img src="../screenshots/wave.png" width="24%" />
+<img src="../screenshots/player.png" width="24%" />
+<img src="../screenshots/player_immersive.png" width="24%" />
+<img src="../screenshots/search.png" width="24%" />
+</p>
+<p align="center">
+<img src="../screenshots/suggestions.png" width="24%" />
+<img src="../screenshots/library.png" width="24%" />
+<img src="../screenshots/history.png" width="24%" />
+<img src="../screenshots/settings.png" width="24%" />
+</p>
+
+</details>
+
 ---
 
 ## Was ist das?
@@ -84,42 +154,6 @@ Danach folgt die Anmeldung, entweder über SoundCloud oder per QR-Code aus der D
 1. **QR vom Desktop (empfohlen).** Öffne in [SoundCloud-Desktop](https://github.com/zxcloli666/SoundCloud-Desktop) Einstellungen -> Konto -> Sitzung auf ein anderes Gerät übertragen und scanne dann den QR-Code.
 2. **QR vom Handy.** Tippe auf dem Anmeldebildschirm auf "QR zum Anmelden zeigen" und scanne ihn dort, wo du schon angemeldet bist.
 3. **Über den Browser.** Der Button "Mit Browser anmelden" öffnet die normale SoundCloud-Anmeldung. Diese Sitzung kann verloren gehen, wenn du dich später woanders anmeldest.
-
----
-
-## Screenshots
-
-> Hintergrund-, Akzent- und Textfarbe lassen sich per RGB-Palette ändern. Außerdem kannst du ein Hintergrundbild und Effekte hinzufügen.
-
-### SoundCloud (Full)
-
-<p align="center">
-<img src="../screenshots/full/wave.png" width="24%" />
-<img src="../screenshots/full/player.png" width="24%" />
-<img src="../screenshots/full/equalizer.png" width="24%" />
-<img src="../screenshots/full/search.png" width="24%" />
-</p>
-<p align="center">
-<img src="../screenshots/full/suggestions.png" width="24%" />
-<img src="../screenshots/full/library.png" width="24%" />
-<img src="../screenshots/full/playlists.png" width="24%" />
-<img src="../screenshots/full/settings.png" width="24%" />
-</p>
-
-### SoundCloud Lite
-
-<p align="center">
-<img src="../screenshots/wave.png" width="24%" />
-<img src="../screenshots/player.png" width="24%" />
-<img src="../screenshots/player_immersive.png" width="24%" />
-<img src="../screenshots/search.png" width="24%" />
-</p>
-<p align="center">
-<img src="../screenshots/suggestions.png" width="24%" />
-<img src="../screenshots/library.png" width="24%" />
-<img src="../screenshots/history.png" width="24%" />
-<img src="../screenshots/settings.png" width="24%" />
-</p>
 
 ---
 

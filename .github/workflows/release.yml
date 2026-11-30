@@ -55,7 +55,7 @@ jobs:
           ' CHANGELOG.md > release_notes.md
           if [ ! -s release_notes.md ]; then echo "Release $GITHUB_REF_NAME" > release_notes.md; fi
 
-      - name: Collect APKs
+      - name: Collect APKs and check the module digest
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           mkdir -p dist
@@ -64,6 +64,11 @@ jobs:
           test -n "$LITE" && test -n "$FULL"
           cp "$LITE" "dist/SoundCloud-Lite-v$VERSION.apk"
           cp "$FULL" "dist/SoundCloud-Full-v$VERSION.apk"
+          MODULE=distribution/SoundCloud-Discord.zip
+          for APK in "$LITE" "$FULL"; do
+            DIGEST="$(unzip -p "$APK" assets/discord-presence.json | jq -er .sha256)"
+            echo "$DIGEST  $MODULE" | sha256sum -c -
+          done
           ls -la dist
 
       - name: Check both APKs share the signing key
@@ -75,6 +80,15 @@ jobs:
           echo "full: $B"
           if [ -z "$A" ] || [ "$A" != "$B" ]; then
             echo "::error::Lite and Full must be signed with the same key"
+            exit 1
+          fi
+          case "$GITHUB_REPOSITORY" in
+            okeydw/SoundCloud-Android) expected=81392e5a30b8ada4ecc94543981791030c5797ea1de2200d14c421e8378e0a39 ;;
+            okeydw/SoundCloud-Android-dev) expected=09659e2a50f53077cc730534d6e08980b3b08ab0840dc3d4da7812b3a4e32de4 ;;
+            *) expected="" ;;
+          esac
+          if [ -n "$expected" ] && [ "${A##* }" != "$expected" ]; then
+            echo "::error::APK certificate differs from the previous release on this channel"
             exit 1
           fi
 
@@ -95,7 +109,9 @@ jobs:
             echo ""
             echo "Можно поставить оба сразу — загрузки и плейлисты у них общие."
             echo ""
-            echo "**SHA-256 APK:**"
+            echo "Discord Rich Presence в Full и Lite скачивается из GitHub Packages при первом включении в настройках аккаунта."
+            echo ""
+            echo "**SHA-256 файлов**"
             echo '```'
             cat dist/SHA256SUMS.txt
             echo '```'

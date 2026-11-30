@@ -49,6 +49,10 @@ internal class DownloadVolumes(private val context: Context, val internal: File)
         val old = prefs.getString("cleanup:$urn", null)?.let(::File) ?: return true
         val target = File(saved(urn), old.name)
         if (target == old || !writable(old.parentFile ?: return false) || !target.isFile) return false
+        val video = YouTubePictures.file(old)
+        val movedVideo = YouTubePictures.file(target)
+        if (video.exists() && (!movedVideo.isFile || verify && !AudioFileTransfer.identical(video, movedVideo) || !video.delete())) return false
+        if (!OfflineCoverVideos.cleanMoved(old, target, verify)) return false
         if (old.exists() && ((verify && !AudioFileTransfer.identical(old, target)) || !old.delete())) return false
         return prefs.edit().remove("cleanup:$urn").commit()
     }

@@ -33,8 +33,13 @@ class App : Application(), ImageLoaderFactory {
         Api.loadSession(this)
         SessionGuard.init()
         DurationCache.init(this)
+        YoutubeCaptions.directory = java.io.File(filesDir, "youtube-captions")
         WaveCache.init(this)
         Downloads.init(this)
+        TrackVisuals.start(scope, { playing -> NetMonitor.isOnline(this) && (playing || !Prefs.prefetchWifiOnly || !NetMonitor.isMetered(this)) },
+            { NowPlaying.urn?.takeIf { NowPlaying.isPlaying }?.let { QueuedTracks.get(it) ?: Downloads.savedTrack(it) } }) {
+            storeTrackVisuals(it).also { saved -> if (saved && !Downloads.isDownloaded(it.urn)) MediaCache.pruneVisuals(this) }
+        }
         FeedCache.init(this)
         LikedArtists.init(this)
         Likes.init(this)

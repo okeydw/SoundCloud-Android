@@ -22,7 +22,7 @@ object Playback {
 
     fun shuffledFrom(key: String): Boolean = source == key && NowPlaying.shuffle && NowPlaying.urn != null
 
-    fun offlineReady(t: Track): Boolean = Downloads.localFile(t.urn) != null || MediaCache.holds(t.urn) || ScDataSource.hasSpooled(t.urn)
+    fun offlineReady(t: Track): Boolean = Downloads.isDownloaded(t.urn) || MediaCache.holds(t.urn) || ScDataSource.hasSpooled(t.urn)
 
     private fun queueOf(list: List<Track>): List<Track> {
         val offline = Prefs.offline

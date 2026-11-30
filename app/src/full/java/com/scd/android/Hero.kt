@@ -37,6 +37,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -70,9 +75,47 @@ fun auraColors(tracks: List<Track>, accent: Color): List<Color> {
 private fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t)
 
 @Composable
+internal fun ProfileList(state: LazyListState, colors: List<Color>, bottomPadding: Dp = 0.dp, content: LazyListScope.() -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        if (colors.isNotEmpty() && LocalFx.current.mode != FxMode.Off) {
+            ProfileAura(state, colors, bottomPadding)
+        }
+        GlassList(state = state, content = content)
+    }
+}
+
+@Composable
+private fun ProfileAura(state: LazyListState, colors: List<Color>, bottomPadding: Dp) {
+    Spacer(Modifier.fillMaxWidth().height(136.dp).graphicsLayer {
+        val layout = state.layoutInfo
+        val hero = layout.visibleItemsInfo.firstOrNull { it.key == "hero" }
+        if (hero == null) {
+            alpha = 0f
+        } else {
+            val bottom = hero.offset - layout.viewportStartOffset + hero.size - bottomPadding.toPx()
+            translationY = bottom - size.height * .56f
+            alpha = (bottom / size.height).coerceIn(0f, 1f)
+        }
+    }.drawWithCache {
+        val radius = size.height / 2f
+        val stretch = size.width * .67f / radius
+        val glow = Brush.radialGradient(
+            0f to colors.first().copy(alpha = .20f),
+            .55f to colors.last().copy(alpha = .105f),
+            1f to colors.last().copy(alpha = 0f),
+            center = Offset(size.width / 2f, radius), radius = radius,
+        )
+        onDrawBehind {
+            scale(stretch, 1f, center) { drawCircle(glow, radius, center) }
+        }
+    })
+}
+
+@Composable
 fun HeroPanel(
     modifier: Modifier = Modifier,
     glow: Color? = null,
+    shadow: Dp = 18.dp,
     content: @Composable () -> Unit,
 ) {
     val p = LocalGlass.current
@@ -84,14 +127,14 @@ fun HeroPanel(
             .drawBehind {
                 drawRoundRect(
                     Brush.radialGradient(
-                        listOf(tint.copy(alpha = if (p.dark) 0.28f else 0.16f), Color.Transparent),
+                        listOf(tint.copy(alpha = tint.alpha * (if (p.dark) 0.28f else 0.16f)), Color.Transparent),
                         center = androidx.compose.ui.geometry.Offset(size.width * 0.15f, 0f),
                         radius = size.width * 0.9f,
                     ),
                     cornerRadius = CornerRadius(30.dp.toPx()),
                 )
             }
-            .glass(RoundedCornerShape(30.dp), p, shadow = 18.dp, tint = tint.copy(alpha = 0.10f))
+            .glass(RoundedCornerShape(30.dp), p, shadow = shadow, tint = tint.copy(alpha = tint.alpha * 0.10f))
             .padding(18.dp),
     ) {
         content()
@@ -106,16 +149,17 @@ fun AuraRing(spinning: Boolean, colors: List<Color>, corner: Dp, modifier: Modif
     } else null
     val sweep = remember(colors) { colors + colors.first() }
     Box(
-        modifier.drawBehind {
+        modifier.drawWithCache {
             val stroke = 2.5.dp.toPx()
-            rotate(angle?.value ?: 0f) {
-                drawRoundRect(
-                    Brush.sweepGradient(sweep),
-                    topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
-                    size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
-                    cornerRadius = CornerRadius(corner.toPx()),
-                    style = Stroke(stroke),
-                )
+            val brush = Brush.sweepGradient(sweep)
+            val inset = Offset(stroke / 2, stroke / 2)
+            val bounds = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+            val curve = CornerRadius(corner.toPx())
+            val outline = Stroke(stroke)
+            onDrawBehind {
+                rotate(angle?.value ?: 0f) {
+                    drawRoundRect(brush, inset, bounds, curve, style = outline)
+                }
             }
         },
     )

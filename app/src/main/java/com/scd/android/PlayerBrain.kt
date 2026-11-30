@@ -16,10 +16,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class PlayerBrain(
+internal class PlayerBrain(
     private val context: Context,
-    private val player: Player,
+    private val player: PlaybackDecks,
     private val scope: CoroutineScope,
+    private val audioSource: androidx.media3.datasource.DataSource.Factory,
+    createOverlapPlayer: () -> androidx.media3.exoplayer.ExoPlayer,
 ) : Player.Listener {
     private var streamRetries = 0
     private var resumeRetries = 0
@@ -37,6 +39,7 @@ class PlayerBrain(
     private var alternativeJob: Job? = null
     private val alternativeTried = mutableSetOf<String>()
 
+    private val overlap = QueueOverlap({ player.activeDeck }, createOverlapPlayer, player::promote)
     private var crossVol = 1f
 
     private val snippetHandled = java.util.Collections.synchronizedSet(mutableSetOf<String>())
@@ -109,15 +112,18 @@ class PlayerBrain(
             }
         }
         player.addListener(this)
+        scope.launch(Dispatchers.Main) {
+            snapshotFlow { Prefs.normalizeVolume || Prefs.skipEdgeSilence }.collect { analyzeCurrent() }
+        }
         curUrn = player.currentMediaItem?.mediaId
         scope.launch(Dispatchers.Main) {
-            snapshotFlow { Prefs.crossfade to Prefs.crossfadeSeconds }.collect { (on, _) -> setCrossfade(on) }
+            snapshotFlow { Prefs.crossfade }.collect { on -> setCrossfade(on) }
         }
         scope.launch(Dispatchers.Main) {
-            snapshotFlow { SleepTimer.endsAt to SleepTimer.endOfTrack }.collect { (_, endOfTrack) ->
-                (player as? androidx.media3.exoplayer.ExoPlayer)?.pauseAtEndOfMediaItems = endOfTrack
-                watchSleep()
-            }
+            snapshotFlow { PlaybackDecks.pauseAtBoundary() }.collect { player.updateEndAction() }
+        }
+        scope.launch(Dispatchers.Main) {
+            snapshotFlow { SleepTimer.endsAt to SleepTimer.endOfTrack }.collect { watchSleep() }
         }
     }
 
@@ -128,7 +134,9 @@ class PlayerBrain(
     }
 
     private fun applyVolume() {
-        player.volume = crossVol * SleepTimer.gain(trackLeftMs = trackLeftMs())
+        val deck = player.activeDeck
+        val gain = crossVol * SleepTimer.gain(trackLeftMs = trackLeftMs())
+        if (deck.volume != gain) deck.volume = gain
     }
 
     private fun watchSleep() {
@@ -139,9 +147,7 @@ class PlayerBrain(
         }
         sleepJob = scope.launch(Dispatchers.Main) {
             while (SleepTimer.active) {
-                val left = trackLeftMs()
-                val endOfTrack = SleepTimer.endOfTrack && player !is androidx.media3.exoplayer.ExoPlayer && left in 0L..250L
-                if (SleepTimer.due() || endOfTrack) {
+                if (SleepTimer.due()) {
                     sleepPause()
                     break
                 }
@@ -159,6 +165,9 @@ class PlayerBrain(
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (!playWhenReady) {
+            overlap.hold()
+        }
         if (playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
             outputRetried = false
             val error = player.playerError
@@ -166,15 +175,37 @@ class PlayerBrain(
                 player.prepare()
             }
         }
-        if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && SleepTimer.endOfTrack) {
-            SleepTimer.cancel()
-            player.volume = crossVol
-            Logs.add("player", "sleep timer: paused after the track")
+        if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+            if (SleepTimer.endOfTrack) {
+                SleepTimer.cancel()
+                player.volume = crossVol
+                Logs.add("player", "sleep timer: paused after the track")
+            } else if (player.hasNextMediaItem()) {
+                player.play()
+            }
+        }
+    }
+
+    private var analysis: Job? = null
+
+    private fun analyzeCurrent() {
+        analysis?.cancel()
+        val item = player.currentMediaItem ?: return
+        if (!Prefs.normalizeVolume && !Prefs.skipEdgeSilence) return
+        val next = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }?.let(player::getMediaItemAt)
+        analysis = scope.launch {
+            try {
+                measurePlayback(item, audioSource, false)
+                if (next != null && next.mediaId != item.mediaId) measurePlayback(next, audioSource, true)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { Logs.add("audio", "analysis: " + e.javaClass.simpleName) }
         }
     }
 
     fun stop() {
+        analysis?.cancel()
         hqTimeout?.cancel()
+        overlap.reset()
         Downloads.onFileMoved = null
         alternativeJob?.cancel()
         player.removeListener(this)
@@ -191,6 +222,9 @@ class PlayerBrain(
             while (true) {
                 val urn = player.currentMediaItem?.mediaId
                 if (urn != null && urn == curUrn) curPos = player.currentPosition
+                if (Prefs.skipEdgeSilence && player.isPlaying) {
+                    AudioProfiles.get(urn)?.jump(player.currentPosition, player.duration)?.let(player::seekTo)
+                }
                 delay(500)
             }
         }
@@ -209,6 +243,9 @@ class PlayerBrain(
     }
 
     override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+        if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) {
+            overlap.hold()
+        }
         val reason = when (playbackSuppressionReason) {
             Player.PLAYBACK_SUPPRESSION_REASON_NONE -> return
             Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS -> "audio focus loss"
@@ -226,13 +263,31 @@ class PlayerBrain(
         }
     }
 
+    override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+        if (reason == Player.DISCONTINUITY_REASON_SEEK && oldPosition.mediaItemIndex == newPosition.mediaItemIndex) {
+            overlap.reset()
+            crossVol = 1f
+            applyVolume()
+        }
+    }
+
+    fun automaticOverlap(item: MediaItem?) = overlap.automatic(item)
+
+    fun routeSecondary(device: android.media.AudioDeviceInfo?) {
+        overlap.routeSecondary { (it as androidx.media3.exoplayer.ExoPlayer).setPreferredAudioDevice(device) }
+    }
+
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        val mixed = automaticOverlap(mediaItem)
+        crossVol = overlap.transition(mediaItem)
+        applyVolume()
         alternativeJob?.cancel()
         alternativeJob = null
         snippetCheckJob?.cancel()
         val prevUrn = curUrn
         val prevPos = curPos
         curUrn = mediaItem?.mediaId
+        if (prevUrn != curUrn) analyzeCurrent()
         if (prevUrn != curUrn) {
             hqTimeout?.cancel()
             outputRetried = false
@@ -243,8 +298,8 @@ class PlayerBrain(
             if (prevUrn !in previewUrns) CacheUpgrade.afterPlayed(prevUrn, context)
         }
         if (prevUrn != null && prevUrn != curUrn && previewUrns.remove(prevUrn)) ScDataSource.invalidate(prevUrn)
-        val auto = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
-        val manual = reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+        val auto = mixed || reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
+        val manual = !mixed && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
 
         if (prevUrn != null && prevUrn != mediaItem?.mediaId) {
             if (manual && prevPos < 30_000L) WaveFeedback.negative(prevUrn)
@@ -258,8 +313,20 @@ class PlayerBrain(
             val cut = prevPos in 1L until 11_500L || prevPos in 28_000L until 31_500L
             if (expected > 45_000L && cut && prevPos < expected - 15_000L) {
                 healedUrns.add(prevUrn)
-                Logs.add("player", "downloaded copy stopped at ${prevPos / 1000}s of ${expected / 1000}s → re-downloading it")
-                redownload(prevUrn)
+                val session = Api.sessionId
+                scope.launch(Dispatchers.Main) {
+                    val short = withContext(Dispatchers.IO) {
+                        Downloads.fileAccess.use(prevUrn) {
+                            val file = Downloads.localFile(prevUrn) ?: return@use false
+                            val info = AudioProbe.inspect(file)
+                            info.playable && AudioProbe.shortReason(info, file.length(), expected) != null
+                        }
+                    }
+                    if (short && !Prefs.offline && session == Api.sessionId) {
+                        Logs.add("player", "verified short download → re-downloading it")
+                        redownload(prevUrn)
+                    }
+                }
             }
         }
 
@@ -321,7 +388,11 @@ class PlayerBrain(
         val position = player.currentPosition
         val mixed = generateSequence(error as Throwable) { it.cause }.take(8).any { it is MixedSourceException }
 
-        if (!noSource && !mixed && httpCode == null && position > 3_000 && resumeRetries < 3) {
+        val item = player.currentMediaItem
+        val urn = item?.mediaId
+        val scheme = item?.localConfiguration?.uri?.scheme?.lowercase()
+        val local = scheme != null && scheme != "http" && scheme != "https"
+        if (!local && !noSource && !mixed && httpCode == null && position > 3_000 && resumeRetries < 3) {
             resumeRetries++
             Logs.add("player", "${error.errorCodeName} at ${position / 1000}s → resume")
             player.seekTo(position)
@@ -329,31 +400,15 @@ class PlayerBrain(
             return
         }
 
-        val item = player.currentMediaItem
-        val urn = item?.mediaId
-        val scheme = item?.localConfiguration?.uri?.scheme?.lowercase()
-        val local = scheme != null && scheme != "http" && scheme != "https"
-        if (urn != null && local) {
-            val path = item.localConfiguration?.uri?.path
-            val current = Downloads.localFile(urn)
-            if (current != null && path != null && current.path != path && localSwaps.add("$urn ${current.path}")) {
-                Logs.add("player", "${describe(error)} → downloaded file was replaced, reopening ${current.name}")
-                swapLocal(urn, current, position)
-                return
+        if (urn != null && local && urn !in localFailed) {
+            scope.launch(Dispatchers.Main) {
+                val (file, mounted) = withContext(Dispatchers.IO) {
+                    Downloads.localFile(urn) to Downloads.volumes.writable(Downloads.volumes.saved(urn))
+                }
+                if (!player.playWhenReady || player.currentMediaItem != item || player.playerError !== error) return@launch
+                recoverDownload(item, file, mounted, position, error)
             }
-            if (current != null && localRetried.add(urn)) {
-                Logs.add("player", "${error.errorCodeName} ${AudioProbe.describe(error)} → reopening downloaded file")
-                swapLocal(urn, current, position)
-                return
-            }
-            if (localFailed.add(urn)) {
-                val file = Downloads.fileFor(urn)
-                Logs.add("player", "${describe(error)} → downloaded file unplayable (${file.length() / 1024} KB, audio ${Downloads.looksLikeAudio(file)}) → stream, re-downloading")
-                redownload(urn)
-                player.replaceMediaItem(player.currentMediaItemIndex, item.buildUpon().setUri(Api.streamUrl(urn)).build())
-                player.prepare()
-                return
-            }
+            return
         }
 
         if (!noSource && urn != null && !local && purgedUrns.add(urn)) {
@@ -387,8 +442,8 @@ class PlayerBrain(
             val pos = player.currentPosition
             val rebuilt = (0 until player.mediaItemCount).map { i ->
                 val mi = player.getMediaItemAt(i)
-                val file = if (Downloads.isDownloaded(mi.mediaId) && mi.mediaId !in localFailed) Downloads.fileFor(mi.mediaId).takeIf { it.exists() } else null
-                mi.buildUpon().setUri(file?.toUri() ?: Api.streamUrl(mi.mediaId).toUri()).build()
+                val uri = if (Downloads.isDownloaded(mi.mediaId) && mi.mediaId !in localFailed) downloadUri(mi.mediaId) else Api.streamUrl(mi.mediaId).toUri()
+                mi.buildUpon().setUri(uri).build()
             }
             player.setMediaItems(rebuilt, idx, pos)
             player.prepare()
@@ -434,6 +489,30 @@ class PlayerBrain(
         failPlayback(error)
     }
 
+    private fun recoverDownload(item: MediaItem, current: java.io.File?, mounted: Boolean, position: Long, error: PlaybackException) {
+        val urn = item.mediaId
+        val path = item.localConfiguration?.uri?.path
+        if (current != null && path != null && current.path != path && localSwaps.add("$urn ${current.path}")) {
+            swapLocal(urn, current, position)
+            return
+        }
+        if (current != null && localRetried.add(urn)) {
+            Logs.add("player", "${error.errorCodeName} → reopening downloaded file")
+            swapLocal(urn, current, position)
+            return
+        }
+        if (Prefs.offline) {
+            Logs.add("player", "${describe(error)} → cannot open offline download")
+            player.pause()
+            return
+        }
+        localFailed.add(urn)
+        Logs.add("player", "${describe(error)} → trying stream")
+        if (mounted && error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED) redownload(urn)
+        player.replaceMediaItem(player.currentMediaItemIndex, item.buildUpon().setUri(Api.streamUrl(urn)).build())
+        player.prepare()
+    }
+
     private fun failPlayback(error: PlaybackException) {
         val cause = error.cause
         val httpCode = (cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
@@ -465,28 +544,16 @@ class PlayerBrain(
 
     private fun setCrossfade(on: Boolean) {
         fadeJob?.cancel()
-        if (!on) {
-            crossVol = 1f
-            applyVolume()
-            return
-        }
-        val seconds = Prefs.crossfadeSeconds.coerceIn(1, 30) * 1000f
+        overlap.reset()
+        crossVol = 1f
+        applyVolume()
+        if (!on) return
         fadeJob = scope.launch(Dispatchers.Main) {
             while (true) {
-                val dur = player.duration
-                val pos = player.currentPosition
-                val vol = if (dur <= 0 || dur == C.TIME_UNSET) {
-                    1f
-                } else {
-                    val out = minOf(seconds, dur / 3f).coerceAtLeast(300f)
-                    val inLen = (out / 2f).coerceIn(400f, 6000f)
-                    val fadeIn = (pos / inLen).coerceIn(0f, 1f)
-                    val fadeOut = if (player.hasNextMediaItem()) ((dur - pos) / out).coerceIn(0f, 1f) else 1f
-                    minOf(fadeIn, fadeOut)
-                }
-                crossVol = vol
+                player.updateEndAction()
+                crossVol = overlap.tick(SleepTimer.gain(trackLeftMs = trackLeftMs()))
                 applyVolume()
-                delay(if (player.isPlaying) 60 else 500)
+                delay(if (player.playWhenReady) 50 else 500)
             }
         }
     }
@@ -507,7 +574,8 @@ class PlayerBrain(
                 var repaired: java.io.File? = null
                 val complete = withContext(Dispatchers.IO) {
                     runCatching {
-                        val file = if (local) uri?.path?.let { java.io.File(it) }
+                        val file = if (uri?.scheme == DOWNLOAD_SCHEME) Downloads.localFile(urn)
+                            else if (local) uri?.path?.let { java.io.File(it) }
                             else uri?.let { ScDataSource.spooledFile(urn, it.toString()) }
                         if (file != null && Downloads.fileAccess.use(urn) { AudioNormalize.repair(file, expected) }) {
                             MediaCache.remove(urn)
@@ -540,13 +608,20 @@ class PlayerBrain(
         }
         if (local) {
             if (expected <= 45_000L || actual >= expected - 5_000L || !healedUrns.add(urn)) return
-            val file = uri?.path?.let { java.io.File(it) }
             scope.launch(Dispatchers.Main) {
-                val info = withContext(Dispatchers.IO) { file?.let { AudioProbe.inspect(it) } }
+                val detail = withContext(Dispatchers.IO) {
+                    val file = Downloads.localFile(urn) ?: return@withContext null
+                    val info = AudioProbe.inspect(file)
+                    if (!info.readable || !Downloads.volumes.writable(Downloads.volumes.saved(urn))) return@withContext null
+                    "${file.name}, ${file.length() / 1024} KB, samples ${info.ms?.div(1000) ?: "?"}s, header ${info.declaredMs?.div(1000) ?: "?"}s"
+                }
+                if (player.currentMediaItem != item || detail == null || Prefs.offline) {
+                    healedUrns.remove(urn)
+                    return@launch
+                }
                 Logs.add(
                     "player",
-                    "downloaded file plays as ${actual / 1000}s of ${expected / 1000}s " +
-                        "(${file?.name}, ${(file?.length() ?: 0L) / 1024} KB, samples ${info?.ms?.div(1000) ?: "?"}s, header ${info?.declaredMs?.div(1000) ?: "?"}s) → stream, re-downloading",
+                    "downloaded file plays as ${actual / 1000}s of ${expected / 1000}s ($detail) → stream, re-downloading",
                 )
                 redownload(urn)
                 val i = player.currentMediaItemIndex

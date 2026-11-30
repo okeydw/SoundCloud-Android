@@ -82,6 +82,7 @@ internal class AudioRoute(
 
         internal fun plan(url: HttpUrl, relays: List<String>, active: String): List<HttpUrl> {
             val service = service(url) ?: return listOf(url)
+            if (active in ProRelay.nodes) return listOf(url.newBuilder().host("$service.scnative.dev").build())
             val nodes = (listOf(active) + relays).distinct().filter { it.matches(Regex("r\\d{1,2}")) }
             val services = if (service == "api-star") listOf(service, "api") else listOf(service)
             return services.flatMap { name -> nodes.map { url.newBuilder().host("$name.$it.relay.scnative.dev").build() } }

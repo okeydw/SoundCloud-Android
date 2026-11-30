@@ -46,6 +46,8 @@ fun PlaylistScreen(
     val whole: suspend () -> List<Track> = { collectTrackPages { Library.playlistPage(playlist.urn, it, fresh = false, offline = Prefs.offline) } }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    val sorting = rememberTrackSort(playlist.urn)
+    val ordered = sorting.tracks(tracks)
     val liked = LikedPlaylists.isLiked(playlist.urn)
     val controller = LocalMediaController.current
 
@@ -103,6 +105,7 @@ fun PlaylistScreen(
             if (reordering && own != null) {
                 ReorderDialog(tracks, onDismiss = { reordering = false }) { order ->
                     reordering = false
+                    sorting.order = TrackOrder()
                     LocalPlaylists.reorder(own.id, order)
                 }
             }
@@ -112,14 +115,21 @@ fun PlaylistScreen(
                     Icon(painterResource(R.drawable.ic_more_vert), iconLabel(R.drawable.ic_more_vert), modifier = Modifier.size(20.dp))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(if (Prefs.playlistPinned(playlist.urn)) R.string.playlist_unpin else R.string.playlist_pin)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_pin), null) },
+                        onClick = { menuOpen = false; Prefs.togglePlaylistPin(playlist.urn) })
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.cd_share)) },
+                        onClick = { menuOpen = false; shareText(context, playlist.shareContent(tracks)) },
+                    )
+                    if (playlist.canEditCover()) DropdownMenuItem(
                         text = { Text(stringResource(R.string.cover_change)) },
                         onClick = {
                             menuOpen = false
                             pickCover()
                         },
                     )
-                    if (PlaylistCovers.has(playlist.urn)) {
+                    if (playlist.canEditCover() && PlaylistCovers.has(playlist.urn)) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.cover_reset)) },
                             onClick = {
@@ -128,7 +138,7 @@ fun PlaylistScreen(
                             },
                         )
                     }
-                    if (own != null && tracks.size > 1) {
+                    if (own != null && !own.savedAlbum && tracks.size > 1) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.reorder_title)) },
                             onClick = {
@@ -150,9 +160,17 @@ fun PlaylistScreen(
                     }
                 }
             }
+        }
+        val playable = ordered.filter(Playback::playable)
+        androidx.compose.material3.Button(
+            enabled = playable.isNotEmpty(),
+            onClick = { playable.firstOrNull()?.let { Playback.play(controller, playable, it, source = playlist.urn, more = whole.takeIf { hasMore }) } },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        ) { Text(stringResource(R.string.play_all)) }
+        Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             if (tracks.isNotEmpty() && !playlist.isAlbum && own?.savedAlbum != true) {
                 val shuffled = Playback.shuffledFrom(playlist.urn)
-                IconButton(onClick = { Playback.toggleShuffle(controller, playlist.urn, tracks, more = whole) }) {
+                IconButton(onClick = { Playback.toggleShuffle(controller, playlist.urn, ordered, more = whole.takeIf { hasMore }) }) {
                     Icon(
                         painterResource(if (shuffled) R.drawable.ic_shuffle_on else R.drawable.ic_shuffle),
                         stringResource(R.string.notif_shuffle),
@@ -193,7 +211,7 @@ fun PlaylistScreen(
         }
         if (playlist.isAlbum || own?.savedAlbum == true) AlbumActions(own?.source ?: "album:${playlist.urn}", playlist.title, playlist.artwork_url,
             info = own?.albumInfo ?: SavedAlbumInfo(playlist.kind, playlist.user), onRemoved = { if (own?.savedAlbum == true) onBack() },
-            shuffled = Playback.shuffledFrom(playlist.urn), shuffle = { Playback.toggleShuffle(controller, playlist.urn, tracks, more = whole) }, load = whole)
+            shuffled = Playback.shuffledFrom(playlist.urn), shuffle = { Playback.toggleShuffle(controller, playlist.urn, ordered, more = whole.takeIf { hasMore }) }, load = whole)
         dropping?.let { urns ->
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { dropping = null },
@@ -214,15 +232,24 @@ fun PlaylistScreen(
                 },
             )
         }
+        if (tracks.size > 1) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {
+            TrackSortBar(sorting, playlist = true, loading = loading) { mode ->
+                if (hasMore) {
+                    tracks = whole()
+                    hasMore = false
+                }
+                sorting.loadMetadata(tracks, mode)
+            }
+        }
         TrackList(
-            tracks = tracks,
+            tracks = ordered,
             loading = loading,
             error = null,
             emptyText = if (notSaved) stringResource(R.string.playlist_not_offline) else "",
             canLoadMore = hasMore,
             onLoadMore = { load(page + 1) },
-            onPlay = { Playback.play(controller, tracks, it, source = playlist.urn, more = whole) },
-            onRemove = if (own != null) { t -> LocalPlaylists.remove(own.id, t.urn) } else null,
+            onPlay = { Playback.play(controller, ordered, it, source = playlist.urn, more = whole.takeIf { hasMore }) },
+            onRemove = if (own != null && !own.savedAlbum) { t -> LocalPlaylists.remove(own.id, t.urn) } else null,
         )
     }
 }

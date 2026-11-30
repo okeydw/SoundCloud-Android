@@ -1,5 +1,11 @@
 package com.scd.android
 
+import androidx.compose.foundation.layout.heightIn
+
+import androidx.compose.foundation.rememberScrollState
+
+import androidx.compose.foundation.horizontalScroll
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -82,7 +88,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
-fun PlayerBar(controller: MediaController?, onExpand: () -> Unit) {
+fun PlayerBar(controller: MediaController?, videoVisible: Boolean, onExpand: () -> Unit) {
     val last = remember { arrayOfNulls<String>(3) }
     if (NowPlaying.title.isNotEmpty()) {
         last[0] = NowPlaying.title
@@ -148,9 +154,15 @@ fun PlayerBar(controller: MediaController?, onExpand: () -> Unit) {
                 },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                    FadingTrack(swipe, preview.current, Modifier.weight(1f).clickable(onClick = onExpand)) { md ->
-                        MiniContent(md.formattedTitle, md.artist?.toString().orEmpty(),
-                            md.artworkUri?.toString(), marquee = swipe.window == null)
+                    Row(Modifier.weight(1f).clickable(onClick = onExpand).padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        TrackCoverPager(swipe, preview, Modifier.size(40.dp), corner = 4.dp, fade = true, playVideo = videoVisible) { md ->
+                            TrackArtwork(md.artworkUri?.toString(), 40.dp, 4.dp)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        FadingTrack(swipe, preview.current, Modifier.weight(1f)) { md ->
+                            MiniContent(md.formattedTitle, md.artist?.toString().orEmpty(), marquee = swipe.window == null)
+                        }
                     }
                     if (isScUrn(currentUrn.orEmpty())) {
                         controller?.currentMediaItem?.toTrackOrNull()?.let { track ->
@@ -225,59 +237,48 @@ private fun SeekSection(
 private fun MiniContent(
     title: String,
     artist: String,
-    artworkUri: String?,
     marquee: Boolean,
-    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TrackArtwork(artworkUri, 40.dp, 4.dp)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            if (marquee) {
-                var titleOverflows by remember(title) { mutableStateOf(false) }
-                Text(
-                    title,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Clip,
-                    fontWeight = FontWeight.Medium,
-                    onTextLayout = { if (!titleOverflows) titleOverflows = it.hasVisualOverflow },
-                    modifier = if (titleOverflows) {
-                        Modifier
-                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            .drawWithContent {
-                                drawContent()
-                                val fade = 16.dp.toPx()
-                                drawRect(
-                                    brush = Brush.horizontalGradient(
-                                        0f to Color.Transparent,
-                                        fade / size.width to Color.Black,
-                                        1f - fade / size.width to Color.Black,
-                                        1f to Color.Transparent,
-                                    ),
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            }
-                            .basicMarquee()
-                    } else Modifier,
-                )
-            } else {
-                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-            }
-            if (artist.isNotEmpty()) {
-                Text(
-                    artist,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+    Column {
+        if (marquee) {
+            var titleOverflows by remember(title) { mutableStateOf(false) }
+            Text(
+                title,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                fontWeight = FontWeight.Medium,
+                onTextLayout = { if (!titleOverflows) titleOverflows = it.hasVisualOverflow },
+                modifier = if (titleOverflows) {
+                    Modifier
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            val fade = 16.dp.toPx()
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    0f to Color.Transparent,
+                                    fade / size.width to Color.Black,
+                                    1f - fade / size.width to Color.Black,
+                                    1f to Color.Transparent,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
+                        .basicMarquee()
+                } else Modifier,
+            )
+        } else {
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+        }
+        if (artist.isNotEmpty()) {
+            Text(
+                artist,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
@@ -308,7 +309,7 @@ fun NowPlayingScreen(
     var streamHost by remember(currentUrn) { mutableStateOf<String?>(null) }
     LaunchedEffect(currentUrn) {
         val urn = currentUrn ?: return@LaunchedEffect
-        fullTrack = runCatching { Api.trackByUrn(urn) }.getOrNull()
+        if (isScUrn(urn) && !Prefs.offline) fullTrack = runCatching { playerTrackDetails(urn) }.getOrNull()
         val downloaded = Downloads.isDownloaded(urn)
         if ((Prefs.streamDebug || Prefs.streamTags) && !downloaded) {
             val info = Api.streamProbe(urn)
@@ -369,7 +370,10 @@ fun NowPlayingScreen(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         KeepPlayerAwake()
-        val immersive = Prefs.immersiveArtwork && artworkUri != null
+        val videoTrack = fullTrack ?: controller.currentMediaItem?.toTrackOrNull()
+        val hasClip = hasTrackVideo(NowPlaying.urn)
+        val backgroundClip = hasClip && Prefs.videoBehind
+        val immersive = Prefs.immersiveArtwork && artworkUri != null && !hasClip
         Surface(
             Modifier.fillMaxSize(),
             color = Color.Transparent,
@@ -380,14 +384,14 @@ fun NowPlayingScreen(
                     .fillMaxSize()
                     .offset { IntOffset(0, offsetY.value.roundToInt().coerceAtLeast(0)) },
             ) {
-                if (immersive) {
-                    SlidingTrack(swipe, preview.current, Modifier.fillMaxSize()) { md ->
+                if (immersive || backgroundClip) {
+                    TrackCoverPager(swipe, preview, Modifier.fillMaxSize(), videoTrack, zoom = if (immersive) 125 else null, playVideo = backgroundClip) { md ->
                       AsyncImage(
                         model = md.artworkUri?.toString(),
                         contentDescription = null,
                         modifier = Modifier
                             .fillMaxSize()
-                            .graphicsLayer { scaleX = 1.25f; scaleY = 1.25f },
+                            .immersiveZoom(125),
                         contentScale = ContentScale.Crop,
                     )
                     }
@@ -449,7 +453,7 @@ fun NowPlayingScreen(
                         Modifier.fillMaxWidth().padding(top = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = onClose) {
+                        IconButton(onClick = onClose, modifier = Modifier.artworkHalo(immersive, titleColor)) {
                             Icon(painterResource(R.drawable.ic_chevron_down), iconLabel(R.drawable.ic_chevron_down), tint = titleColor)
                         }
                         Spacer(Modifier.weight(1f))
@@ -502,7 +506,7 @@ fun NowPlayingScreen(
                                     }
                                 },
                             ) {
-                                Icon(painterResource(R.drawable.ic_mix), iconLabel(R.drawable.ic_mix), tint = titleColor, modifier = Modifier.size(22.dp))
+                                Icon(painterResource(R.drawable.ic_mix), iconLabel(R.drawable.ic_mix), tint = if (Playback.radioBusy || NowPlaying.autoContinue && LocalRadio.trackRadioSeed != null) MaterialTheme.colorScheme.primary else titleColor, modifier = Modifier.size(22.dp))
                             }
                             Box {
                                 var menuOpen by remember { mutableStateOf(false) }
@@ -534,16 +538,18 @@ fun NowPlayingScreen(
                                         swipe.begin(preview, threshold, travel, travel)
                                     },
                                     onHorizontalDrag = { change, dx -> change.consume(); swipe.drag(dx) },
-                                    onDragEnd = { swipe.finish(controller, slide = true) },
+                                    onDragEnd = { swipe.finish(controller) },
                                     onDragCancel = { swipe.cancel() },
                                 )
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (!immersive) {
-                            SlidingTrack(swipe, preview.current, Modifier.matchParentSize(), tilt = true) { md ->
-                                AsyncImage(model = md.artworkUri?.toString(), contentDescription = null,
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f), contentScale = ContentScale.Crop)
+                        if (!immersive && (!backgroundClip || Prefs.coverOpacity > 0)) {
+                            TrackCoverPager(swipe, preview, Modifier.matchParentSize().graphicsLayer { alpha = if (backgroundClip) Prefs.coverOpacity / 100f else 1f }, videoTrack, tilt = true, playVideo = !backgroundClip) { md ->
+                                Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                                    AsyncImage(model = md.artworkUri?.toString(), contentDescription = null,
+                                        modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                                }
                             }
                         }
                     }
@@ -556,7 +562,7 @@ fun NowPlayingScreen(
                             var titleOverflows by remember(shownTitle) { mutableStateOf(false) }
                             Text(
                                 shownTitle,
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = MaterialTheme.typography.headlineSmall.overArtwork(immersive, titleColor),
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 softWrap = false,
@@ -612,11 +618,11 @@ fun NowPlayingScreen(
                                             onClose()
                                             if (album.playlist != null) NavEvents.openPlaylist(album.id, album.title) else NavEvents.openAlbum(album.id)
                                         },
-                                        style = MaterialTheme.typography.bodySmall, color = subColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        style = MaterialTheme.typography.bodySmall.overArtwork(immersive, subColor), color = subColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 TrackArtistNames(
                                     artistTrack,
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    style = MaterialTheme.typography.bodyLarge.overArtwork(immersive, subColor),
                                     color = subColor,
                                     enabled = !Prefs.offline && swipe.window == null,
                                     fallbackName = md.artist?.toString().orEmpty(),
@@ -698,7 +704,7 @@ fun NowPlayingScreen(
                                     }
                             }
                             Spacer(Modifier.weight(1f))
-                            if (!Prefs.offline) {
+                            if (!Prefs.offline || YouTubeImport.isYouTube(currentUrn)) {
                                 IconButton(onClick = { showLyrics = true }) {
                                     Icon(painterResource(R.drawable.ic_lyrics), iconLabel(R.drawable.ic_lyrics), tint = subColor, modifier = Modifier.size(22.dp))
                                 }
@@ -767,7 +773,7 @@ fun NowPlayingScreen(
                             )
                         }
                         Spacer(Modifier.width(12.dp))
-                        IconButton(enabled = !Together.isGuest, onClick = { controller.seekToPrevious() }, modifier = Modifier.size(56.dp)) {
+                        IconButton(enabled = !Together.isGuest, onClick = { controller.seekToPrevious() }, modifier = Modifier.size(56.dp).artworkHalo(immersive, titleColor)) {
                             Icon(painterResource(R.drawable.ic_prev), iconLabel(R.drawable.ic_prev), modifier = Modifier.size(36.dp), tint = titleColor)
                         }
                         Spacer(Modifier.width(12.dp))
@@ -788,7 +794,7 @@ fun NowPlayingScreen(
                             }
                         }
                         Spacer(Modifier.width(12.dp))
-                        IconButton(enabled = !Together.isGuest, onClick = { controller.seekToNext() }, modifier = Modifier.size(56.dp)) {
+                        IconButton(enabled = !Together.isGuest, onClick = { controller.seekToNext() }, modifier = Modifier.size(56.dp).artworkHalo(immersive, titleColor)) {
                             Icon(painterResource(R.drawable.ic_next), iconLabel(R.drawable.ic_next), modifier = Modifier.size(36.dp), tint = titleColor)
                         }
                         Spacer(Modifier.width(12.dp))
@@ -828,7 +834,7 @@ fun NowPlayingScreen(
     if (showLyrics && urnForExtras != null) {
         LyricsSheet(
             urn = urnForExtras,
-            title = listOf(artist, title).filter { it.isNotBlank() }.joinToString(" — "),
+            title = title,
             controller = controller,
             onClose = { showLyrics = false },
         )
@@ -862,8 +868,9 @@ private fun StreamChip(text: String, color: Color) {
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         modifier = Modifier
-            .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(5.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .background(color.copy(alpha = .07f), CircleShape)
+            .border(1.dp, color.copy(alpha = .3f), CircleShape)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
 

@@ -32,6 +32,50 @@ class YouTubeLiveTest {
     }
 
     @Test
+    fun livePictureSource() {
+        assumeTrue(live)
+        for (id in listOf("jNQXAC9IVRw", "aqz-KE-bpKQ")) verifyPictureRanges(id)
+    }
+
+    private fun verifyPictureRanges(id: String) {
+        val client = YouTubeClient(http.newBuilder().addInterceptor { chain ->
+            val req = chain.request()
+            val res = chain.proceed(req)
+            if (req.url.host.endsWith(".googlevideo.com")) {
+                report("offline HTTP ${res.code} range=${req.url.queryParameter("range")} bytes=${res.body?.contentLength()} type=${res.header("Content-Type")}")
+            }
+            res
+        }.build())
+        val pics = client.pictureFormats(id)
+        check(pics.isNotEmpty()) { "YouTube returned no direct video formats" }
+        val statuses = mutableSetOf<Int>()
+        val top = pics.firstOrNull { picture ->
+            val starts = if (picture.length > 2048) listOf(0L, picture.length - 1024L) else listOf(0L)
+            starts.all { start ->
+                val url = picture.url + (if ('?' in picture.url) "&" else "?") + "range=$start-" + (start + 1023)
+                val req = okhttp3.Request.Builder().url(url).header("User-Agent", picture.userAgent).build()
+                http.newCall(req).execute().use {
+                    statuses += it.code
+                    it.isSuccessful && it.body?.bytes()?.size == 1024
+                }
+            }
+        }
+        check(top != null) { "${pics.size} formats returned, range checks HTTP $statuses" }
+        if (id == "jNQXAC9IVRw") {
+            val tmp = File.createTempFile("youtube-offline-", ".video")
+            try {
+                val saved = pics.firstOrNull { picture ->
+                    kotlinx.coroutines.runBlocking { client.downloadPicture(picture, tmp) } &&
+                        tmp.length() > 0 && (picture.length <= 0 || tmp.length() == picture.length)
+                }
+                check(saved != null) { "Complete offline video unavailable for all ${pics.size} formats" }
+                report("complete offline ${saved.width}×${saved.height}, ${tmp.length()} bytes")
+            } finally { tmp.delete() }
+        }
+        report("$id highest accessible video ${top.width}×${top.height}, ${top.fps} fps")
+    }
+
+    @Test
     fun liveVideoAndDownload() {
         assumeTrue(live)
         val yt = YouTubeClient(http) { report("log $it") }

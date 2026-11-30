@@ -80,7 +80,10 @@ object MediaCache {
         }
     }
 
+    @Volatile private var visualContext: Context? = null
+
     fun get(context: Context): SimpleCache {
+        visualContext = context.applicationContext
         cache?.let { return it }
         return synchronized(this) {
             cache ?: run {
@@ -97,6 +100,7 @@ object MediaCache {
     }
 
     fun applyLimit() {
+        visualContext?.let { context -> App.scope.launch(kotlinx.coroutines.Dispatchers.IO) { pruneVisuals(context) } }
         val c = cache ?: return
         val ev = evictor ?: return
         App.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -132,6 +136,7 @@ object MediaCache {
     }
 
     fun prune() {
+        visualContext?.let { pruneVisuals(it) }
         val days = Prefs.cacheDays
         if (days == CacheLimits.FOREVER) return
         val c = cache ?: return
@@ -227,7 +232,30 @@ object MediaCache {
         }
     }
 
+    @Volatile internal var visualEpoch = 0L
+        private set
+
+    internal fun pruneVisuals(context: Context, clear: Boolean = false) {
+        if (clear) visualEpoch++
+        val active = NowPlaying.urn?.let { Downloads.visualCacheAudio(it).nameWithoutExtension }
+        val dir = File(context.cacheDir, "track-visuals")
+        if (!dir.isDirectory) return
+        val files = dir.walkBottomUp().filter { it.isFile && ".part" !in it.name }.sortedBy { it.lastModified() }.toList()
+        var total = files.sumOf { it.length() }
+        val budget = Prefs.cacheLimit.let { if (it == CacheLimits.UNLIMITED) Long.MAX_VALUE else it / 5 }
+        val cutoff = if (Prefs.cacheDays > 0) System.currentTimeMillis() - Prefs.cacheDays * 86_400_000L else 0L
+        for (file in files) {
+            if (!clear && active != null && (file.nameWithoutExtension == active || file.parentFile?.name == "$active.videos")) continue
+            if (clear || file.lastModified() < cutoff || total > budget) {
+                val size = file.length()
+                if (file.delete()) total -= size
+            }
+        }
+        dir.listFiles()?.filter { it.isDirectory && it.list()?.isEmpty() == true }?.forEach { it.delete() }
+    }
+
     fun clear(context: Context) {
+        pruneVisuals(context, clear = true)
         val c = synchronized(this) {
             cache ?: run {
                 runCatching { dirOf(context).deleteRecursively() }

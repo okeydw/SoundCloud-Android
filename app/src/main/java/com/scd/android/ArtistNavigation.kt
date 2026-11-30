@@ -22,8 +22,12 @@ internal fun Track.creditedArtists(): List<EnrichmentArtist> = buildList {
 }.filter { it.name.isNotBlank() }
 
 fun Track.artistLinks(): List<TrackArtistLink> {
-    val artists = creditedArtists()
+    val artists = creditedArtists().ifEmpty { Downloads.savedTrack(urn)?.creditedArtists().orEmpty() }
     if (artists.isEmpty()) {
+        val publisher = (publisher_metadata?.artist ?: Downloads.savedTrack(urn)?.publisher_metadata?.artist)?.trim()
+        if (!publisher.isNullOrEmpty() && !publisher.equals(user?.username?.trim(), ignoreCase = true)) {
+            return listOf(TrackArtistLink(publisher, null))
+        }
         val uploader = user ?: return emptyList()
         if (uploader.username.isBlank()) return emptyList()
         return listOf(TrackArtistLink(uploader.username, CatalogRepo.scUserUrn(uploader.urn.orEmpty())?.let(ArtistDestination::Profile)))
@@ -36,6 +40,9 @@ fun Track.artistLinks(): List<TrackArtistLink> {
         TrackArtistLink(artist.name, destination)
     }
 }
+
+val Track.displayArtist: String
+    get() = artistLinks().joinToString(", ") { it.name }
 
 fun ArtistDestination.open() {
     when (this) {

@@ -472,16 +472,4 @@ fun GlassDivider(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(0.75.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, p.border, Color.Transparent))))
 }
 
-@Composable
-fun StarBadgeGlass(modifier: Modifier = Modifier) {
-    val p = LocalGlass.current
-    Text(
-        "★ " + androidx.compose.ui.res.stringResource(R.string.star_badge).uppercase(),
-        style = GlassType.eyebrow.copy(fontSize = 10.sp, letterSpacing = 0.12.sp),
-        color = p.onAccent,
-        modifier = modifier
-            .clip(CircleShape)
-            .background(Brush.verticalGradient(listOf(p.accentHover, p.accent)))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-    )
-}
+

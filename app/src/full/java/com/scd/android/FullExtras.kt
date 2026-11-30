@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,10 +61,11 @@ fun GlassLyricsSheet(urn: String, controller: MediaController, onClose: () -> Un
     val loading = lyrics.loading
 
     val art = NowPlaying.artworkUri
-    val artColor = rememberArtColor(art)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize()) {
-            ArtBackdrop(art, artColor)
+            LyricsVideoBackground(urn, Modifier.matchParentSize(), if (p.text.red > 0.5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White) {
+                ArtBackdrop(art, rememberArtColor(art))
+            }
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconOrb(R.drawable.ic_chevron_down, stringResource(R.string.cd_close), size = 48.dp, onClick = onClose)
@@ -74,8 +76,14 @@ fun GlassLyricsSheet(urn: String, controller: MediaController, onClose: () -> Un
                         Text(NowPlaying.artist, style = GlassType.small, color = p.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                LyricsToolbar(urn, lyrics)
+                var timing by androidx.compose.runtime.remember(urn) { androidx.compose.runtime.mutableStateOf(Prefs.lyricsOffset(urn)) }
+                if (data?.hasText == true) LyricInfo(data.source, !data.syncedLrc.isNullOrBlank() || !data.syncedWords.isNullOrBlank(), timing) {
+                    timing = it
+                    Prefs.changeLyricsOffset(urn, it)
+                }
                 if (data?.source == "self_gen" && data.hasText) Text(stringResource(R.string.lyrics_generated), modifier = Modifier.padding(horizontal = 24.dp))
-                val synced = remember(data) { data?.syncedLrc?.let { parseLrc(it) }.orEmpty() }
+                val synced = remember(data) { data?.lines().orEmpty() }
                 val plain = data?.plainText
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when {
@@ -89,7 +97,7 @@ fun GlassLyricsSheet(urn: String, controller: MediaController, onClose: () -> Un
                             Text(stringResource(if (lyrics.failed) R.string.lyrics_failed else R.string.lyrics_pending), textAlign = TextAlign.Center)
                             androidx.compose.material3.TextButton(onClick = lyrics::retry) { Text(stringResource(R.string.retry_action)) }
                         }
-                        synced.any { it.text.isNotBlank() } -> GlassSyncedLyrics(synced, controller)
+                        synced.any { it.text.isNotBlank() } -> GlassSyncedLyrics(synced, controller, timing)
                         !plain.isNullOrBlank() -> Text(
                             plain,
                             style = GlassType.section.copy(fontSize = 22.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold),
@@ -107,10 +115,10 @@ fun GlassLyricsSheet(urn: String, controller: MediaController, onClose: () -> Un
 }
 
 @Composable
-private fun GlassSyncedLyrics(lines: List<LyricLine>, controller: MediaController) {
+private fun GlassSyncedLyrics(lines: List<LyricLine>, controller: MediaController, timing: Int) {
     val p = LocalGlass.current
-    val current by remember(lines) {
-        derivedStateOf { lines.indexOfLast { it.timeMs <= NowPlaying.position + 300 }.coerceAtLeast(0) }
+    val current by remember(lines, timing) {
+        derivedStateOf { lines.indexOfLast { it.timeMs <= NowPlaying.position - timing }.coerceAtLeast(0) }
     }
     val state = rememberLazyListState()
     LaunchedEffect(current) { state.animateScrollToItem((current - 2).coerceAtLeast(0)) }
@@ -134,7 +142,7 @@ private fun GlassSyncedLyrics(lines: List<LyricLine>, controller: MediaControlle
             )
             val shift by animateFloatAsState(if (active) 0f else if (i < current) -4f else 4f, tween(420, easing = EaseApple), label = "lyricShift")
             Text(
-                line.text.ifBlank { "♪" },
+                lyricText(line, lines.getOrNull(i + 1)?.timeMs, active, timing, p.text),
                 style = GlassType.section.copy(
                     fontSize = 26.sp,
                     lineHeight = 32.sp,
@@ -152,7 +160,7 @@ private fun GlassSyncedLyrics(lines: List<LyricLine>, controller: MediaControlle
                         translationY = shift.dp.toPx()
                     }
                     .clip(RoundedCornerShape(10.dp))
-                    .clickable { controller.seekTo(line.timeMs) },
+                    .clickable { controller.seekTo((line.timeMs + timing).coerceAtLeast(0L)) },
             )
         }
     }
@@ -162,7 +170,7 @@ private fun GlassSyncedLyrics(lines: List<LyricLine>, controller: MediaControlle
 fun GlassSettingsSkin(content: @Composable () -> Unit) {
     val skin = remember {
         SettingsSkin(
-            header = { title, back -> ScreenTop(title, onBack = back) },
+            header = { title, back -> SettingsDirectoryHeader(title, Modifier.windowInsetsPadding(WindowInsets.statusBars), back) },
             panel = { inner -> SettingsGlassPanel(inner) },
             row = { icon, title, subtitle, onClick -> SettingsGlassRow(icon, title, subtitle, onClick) },
             equalizer = { GlassEqualizer(onClose = null) },
@@ -174,40 +182,12 @@ fun GlassSettingsSkin(content: @Composable () -> Unit) {
 
 @Composable
 private fun SettingsGlassPanel(content: @Composable () -> Unit) {
-    val p = LocalGlass.current
-    Column(
-        Modifier
-            .padding(horizontal = 6.dp, vertical = 4.dp)
-            .fillMaxWidth()
-            .glass(RoundedCornerShape(24.dp), p, shadow = 0.dp)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        content()
-    }
+    SettingsCard(padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 10.dp)) { content() }
 }
 
 @Composable
 private fun SettingsGlassRow(icon: Int, title: String, subtitle: String, onClick: () -> Unit) {
-    val p = LocalGlass.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(42.dp).glass(RoundedCornerShape(13.dp), p, shadow = 0.dp, tint = p.glow), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, tint = p.accent, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = GlassType.rowTitle, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(1.dp))
-            Text(subtitle, style = GlassType.small, color = p.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Icon(painterResource(R.drawable.ic_chevron_right), null, tint = p.text3, modifier = Modifier.size(18.dp))
-    }
+    SettingsActionRow(painterResource(icon), title, subtitle, onClick)
 }
 
 @Composable

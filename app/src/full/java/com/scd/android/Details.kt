@@ -99,7 +99,7 @@ private fun CrateStack(playlist: Playlist, tracks: List<Track>) {
                 .size(176.dp)
                 .shadow(28.dp, RoundedCornerShape(24.dp), clip = false, ambientColor = p.accent, spotColor = p.accent),
         ) {
-            PlaylistArtwork(playlist, 176.dp, 24.dp)
+            PlaylistArtwork(playlist, 176.dp, 24.dp, stacked = false)
         }
     }
 }
@@ -124,7 +124,9 @@ fun PlaylistDetail(playlist: Playlist, offline: Boolean) {
     var dropping by remember { mutableStateOf<List<String>?>(null) }
     var trackMenu by remember { mutableStateOf<Track?>(null) }
     val own = LocalPlaylists.find(playlist.urn)
+    val editable = own?.takeUnless { it.savedAlbum }
     val title = own?.title ?: playlist.title
+    val sorting = rememberTrackSort(playlist.urn)
     val filter = remember(playlist.urn) { LocalFilter() }
 
     LaunchedEffect(Unit) { if (!offline) LikedPlaylists.seed() }
@@ -158,12 +160,12 @@ fun PlaylistDetail(playlist: Playlist, offline: Boolean) {
         val live = own?.tracks ?: return@LaunchedEffect
         if (live.isNotEmpty() || tracks.isNotEmpty()) tracks = live
     }
-    LaunchedEffect(playlist.urn, hasMore, page, loading, filter.active) {
-        if (hasMore && !loading && tracks.isNotEmpty() && (tracks.size < 1000 || filter.active)) load(page + 1)
+    LaunchedEffect(playlist.urn, hasMore, page, loading, filter.active, sorting.order.active) {
+        if (hasMore && !loading && tracks.isNotEmpty() && (tracks.size < 1000 || filter.active || sorting.order.active)) load(page + 1)
     }
 
     val aura = remember(tracks, p.accent) { auraColors(tracks, p.accent) }
-    val ordered = tracks
+    val ordered = sorting.tracks(tracks)
     val playable = ordered.filter(Playback::playable)
     val whole: suspend () -> List<Track> = { collectTrackPages { Library.playlistPage(playlist.urn, it, fresh = false, offline = offline) } }
 
@@ -203,19 +205,18 @@ fun PlaylistDetail(playlist: Playlist, offline: Boolean) {
                         GlassChip(stringResource(R.string.playlist_syncing_short), icon = R.drawable.ic_refresh)
                     }
                     Spacer(Modifier.height(16.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        WhiteButton(stringResource(R.string.play_all), R.drawable.ic_play, Modifier.weight(1f)) {
-                            if (playable.isNotEmpty()) Playback.play(controller, playable, playable.first(), source = playlist.urn, more = whole)
-                        }
+                    WhiteButton(stringResource(R.string.play_all), R.drawable.ic_play, Modifier.fillMaxWidth()) {
+                        if (playable.isNotEmpty()) Playback.play(controller, playable, playable.first(), source = playlist.urn, more = whole.takeIf { hasMore || loading })
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!playlist.isAlbum && own?.savedAlbum != true) {
-                            Spacer(Modifier.width(10.dp))
                             val shuffled = Playback.shuffledFrom(playlist.urn)
                             IconOrb(if (shuffled) R.drawable.ic_shuffle_on else R.drawable.ic_shuffle, stringResource(R.string.notif_shuffle), size = 48.dp, active = shuffled) {
-                                Playback.toggleShuffle(controller, playlist.urn, playable, more = whole)
+                                Playback.toggleShuffle(controller, playlist.urn, playable, more = whole.takeIf { hasMore || loading })
                             }
                         }
                         if (tracks.isNotEmpty() || filter.open) {
-                            Spacer(Modifier.width(8.dp))
                             IconOrb(
                                 if (filter.open) R.drawable.ic_clear else R.drawable.ic_search,
                                 stringResource(if (filter.open) R.string.cd_clear else R.string.local_search_hint),
@@ -224,7 +225,6 @@ fun PlaylistDetail(playlist: Playlist, offline: Boolean) {
                             ) { filter.toggle() }
                         }
                         if (own == null && !offline) {
-                            Spacer(Modifier.width(8.dp))
                             val liked = LikedPlaylists.isLiked(playlist.urn)
                             IconOrb(
                                 if (liked) R.drawable.ic_heart_filled else R.drawable.ic_heart,
@@ -234,7 +234,6 @@ fun PlaylistDetail(playlist: Playlist, offline: Boolean) {
                             ) { scope.launch { LikedPlaylists.toggle(playlist) } }
                         }
                         if (!offline && !playlist.isAlbum) {
-                            Spacer(Modifier.width(8.dp))
                             DownloadAllOrb(playlist.urn, tracks, complete = !hasMore) {
                                 Downloads.enqueue(context, whole(), playlist.urn, title)
                                 emptyList()
@@ -246,11 +245,22 @@ fun PlaylistDetail(playlist: Playlist, offline: Boolean) {
                         AlbumActions(own?.source ?: "album:${playlist.urn}", title, playlist.artwork_url,
                             info = own?.albumInfo ?: SavedAlbumInfo(playlist.kind, playlist.user),
                             onRemoved = { if (own?.savedAlbum == true) nav.pop() }, shuffled = Playback.shuffledFrom(playlist.urn),
-                            shuffle = { Playback.toggleShuffle(controller, playlist.urn, playable, more = whole) }, load = whole)
+                            shuffle = { Playback.toggleShuffle(controller, playlist.urn, playable, more = whole.takeIf { hasMore || loading }) }, load = whole)
                     }
                 }
             }
             Spacer(Modifier.height(10.dp))
+        }
+        if (tracks.size > 1) item(key = "track-sort") {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                TrackSortBar(sorting, playlist = true, loading = loading) { mode ->
+                    if (hasMore) {
+                        tracks = whole()
+                        hasMore = false
+                    }
+                    sorting.loadMetadata(tracks, mode)
+                }
+            }
         }
         val shown = if (filter.active) filterTracks(ordered, filter.query) else ordered
         if (filter.open) {
@@ -258,10 +268,10 @@ fun PlaylistDetail(playlist: Playlist, offline: Boolean) {
         }
         trackItems(
             shown,
-            onPlay = { t -> Playback.play(controller, shown, t, source = playlist.urn, more = if (filter.active) null else whole) },
+            onPlay = { t -> Playback.play(controller, shown, t, source = playlist.urn, more = whole.takeIf { !filter.active && (hasMore || loading) }) },
             dimUndownloaded = offline,
-            onRemove = if (own != null) { t -> LocalPlaylists.remove(own.id, t.urn) } else null,
-            trailing = if (own != null) @Composable { t: Track ->
+            onRemove = if (editable != null) { t -> LocalPlaylists.remove(editable.id, t.urn) } else null,
+            trailing = if (editable != null) @Composable { t: Track ->
                 Box(Modifier.size(40.dp).clip(CircleShape).pressable { trackMenu = t }, contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.cd_more), tint = p.text3, modifier = Modifier.size(18.dp))
                 }
@@ -288,29 +298,37 @@ fun PlaylistDetail(playlist: Playlist, offline: Boolean) {
     val pickCover = rememberCoverPicker(playlist.urn)
     if (menu) {
         GlassSheet({ menu = false }, title, icon = R.drawable.ic_music) {
-            SheetAction(R.drawable.ic_music, stringResource(R.string.cover_change)) {
+            SheetAction(R.drawable.ic_pin, stringResource(if (Prefs.playlistPinned(playlist.urn)) R.string.playlist_unpin else R.string.playlist_pin)) {
+                menu = false
+                Prefs.togglePlaylistPin(playlist.urn)
+            }
+            SheetAction(R.drawable.ic_share, stringResource(R.string.cd_share)) {
+                menu = false
+                shareText(context, playlist.shareContent(tracks))
+            }
+            if (playlist.canEditCover()) SheetAction(R.drawable.ic_image, stringResource(R.string.cover_change)) {
                 menu = false
                 pickCover()
             }
-            if (PlaylistCovers.has(playlist.urn)) {
+            if (playlist.canEditCover() && PlaylistCovers.has(playlist.urn)) {
                 SheetAction(R.drawable.ic_refresh, stringResource(R.string.cover_reset)) {
                     menu = false
                     PlaylistCovers.clear(playlist.urn)
                 }
             }
-            if (own != null && tracks.size > 1) {
+            if (editable != null && tracks.size > 1) {
                 SheetAction(R.drawable.ic_drag, stringResource(R.string.reorder_title)) {
                     menu = false
                     reordering = true
                 }
             }
             if (tracks.any { Downloads.isDownloaded(it.urn) }) {
-                SheetAction(R.drawable.ic_trash, stringResource(R.string.playlist_remove_downloads)) {
+                SheetAction(R.drawable.ic_download_remove, stringResource(R.string.playlist_remove_downloads)) {
                     menu = false
                     scope.launch { dropping = Library.playlistDownloads(playlist.urn, tracks, offline).takeIf { it.isNotEmpty() } }
                 }
             }
-            if (own != null) {
+            if (editable != null) {
                 SheetAction(R.drawable.ic_edit, stringResource(R.string.rename)) {
                     menu = false
                     renaming = true
@@ -335,6 +353,7 @@ fun PlaylistDetail(playlist: Playlist, offline: Boolean) {
     if (reordering && own != null) {
         ReorderDialog(tracks, onDismiss = { reordering = false }) { order ->
             reordering = false
+            sorting.order = TrackOrder()
             LocalPlaylists.reorder(own.id, order)
         }
     }
@@ -386,18 +405,10 @@ fun PlaylistDetail(playlist: Playlist, offline: Boolean) {
         TrackActionsSheet(
             track = t,
             onDismiss = { trackMenu = null },
-            onRemove = if (own != null) { { LocalPlaylists.remove(own.id, t.urn) } } else null,
-            onPlay = { Playback.play(controller, tracks, t, source = playlist.urn, more = whole) },
+            onRemove = if (editable != null) { { LocalPlaylists.remove(editable.id, t.urn) } } else null,
+            onPlay = { Playback.play(controller, ordered, t, source = playlist.urn, more = whole.takeIf { hasMore || loading }) },
         )
     }
-}
-
-fun shareText(context: android.content.Context, text: String) {
-    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(android.content.Intent.EXTRA_TEXT, text)
-    }
-    runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
 }
 
 @Composable
@@ -424,7 +435,7 @@ fun TrackActionsSheet(track: Track, onDismiss: () -> Unit, onRemove: (() -> Unit
             androidx.compose.foundation.text.selection.SelectionContainer(Modifier.weight(1f)) {
                 Column {
                     Text(track.displayTitle, style = GlassType.rowTitle.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = p.text)
-                    Text(track.user?.username ?: "", style = GlassType.small, color = p.text2)
+                    Text(track.displayArtist, style = GlassType.small, color = p.text2)
                 }
             }
             IconOrb(R.drawable.ic_clear, stringResource(R.string.cd_close), size = 40.dp, iconSize = 14.dp, onClick = onDismiss)
@@ -558,10 +569,11 @@ fun ArtistDetail(urn: String, offline: Boolean) {
     val aura = remember(tracks, p.accent, userAura) { userAura ?: auraColors(tracks, p.accent) }
     val catalog = remember(tracks) { if (offline) null else CatalogRepo.findCatalogFor(urn, tracks) }
 
-    GlassList {
+    val profileScroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    ProfileList(profileScroll, userAura.orEmpty()) {
         item(key = "top") { ScreenTop(null, onBack = { nav.pop() }) }
         item(key = "hero") {
-            HeroPanel(glow = aura.first()) {
+            HeroPanel(glow = if (userAura != null) aura.first().copy(alpha = .55f) else aura.first()) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(124.dp), contentAlignment = Alignment.Center) {
                         AuraRing(spinning = userAura != null || (NowPlaying.isPlaying && NowPlaying.artistUrn == urn), colors = aura, corner = 62.dp, modifier = Modifier.size(124.dp))

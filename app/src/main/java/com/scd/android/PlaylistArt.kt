@@ -20,36 +20,70 @@ object PlaylistArt {
 
     fun clear() = resolved.clear()
 
-    fun coverKey(urn: String): String =
-        LocalPlaylists.find(urn)?.tracks?.take(12)?.joinToString(",") { it.urn } ?: ""
-
-    suspend fun resolve(playlist: Playlist): List<Any> {
-        val own = LocalPlaylists.find(playlist.urn)
-        if (own != null && (own.isLocalOrigin || own.tracks.isNotEmpty())) return covers(own.tracks)
-        resolved[playlist.urn]?.let { return it }
-        val remote = own?.remoteUrn ?: playlist.urn
-        val page = runCatching { Api.playlistTracks(remote, 0, limit = 20) }.getOrNull() ?: return emptyList()
-        val found = covers(page.collection)
-        resolved[playlist.urn] = found
-        return found
-    }
+    fun coverKey(urn: String): List<Track>? = LocalPlaylists.find(urn)?.tracks
 
     private fun artKey(url: String): String =
-        url.substringBefore('?').substringAfterLast('/').replace(sizeSuffix, "")
+        if (url.substringAfter("://").substringBefore('/').endsWith(".sndcdn.com", ignoreCase = true))
+            url.substringBefore('?').replace(sizeSuffix, "") else url
 
-    private suspend fun covers(tracks: List<Track>, need: Int = 4): List<Any> {
-        val candidates = tracks.filter { !it.artwork_url.isNullOrBlank() }.distinctBy { artKey(it.artwork_url!!) }.take(12)
-        val hashes = coroutineScope { candidates.map { t -> async { imageHash(t) } }.awaitAll() }
-        val picked = mutableListOf<Track>()
-        val pickedHashes = mutableListOf<Long>()
-        candidates.forEachIndexed { i, t ->
-            if (picked.size >= need) return@forEachIndexed
-            val h = hashes[i]
-            if (h != null && pickedHashes.any { java.lang.Long.bitCount(it xor h) <= 6 }) return@forEachIndexed
-            picked += t
-            if (h != null) pickedHashes += h
+    internal fun candidates(tracks: List<Track>, excluded: Set<Any>, seenArt: MutableSet<String>,
+                            modelFor: (Track) -> Any? = { it.artModel("t500x500") }) = tracks.asSequence().mapNotNull { track ->
+        val art = track.artwork_url?.trim()?.takeIf { it.isNotEmpty() }
+        val avatar = track.user?.avatar_url?.takeIf { it.isNotBlank() }
+        if (art == null && (isScUrn(track.urn) || avatar != null)) return@mapNotNull null
+        if (art != null && (avatar != null && artKey(art) == artKey(avatar) || art.contains("/default_avatar", true) ||
+                art.contains("/default_images/", true))) return@mapNotNull null
+        val model = modelFor(track) ?: return@mapNotNull null
+        if ((model is String && model.isBlank()) || model in excluded || !seenArt.add(art?.let(::artKey) ?: track.urn)) return@mapNotNull null
+        track to model
+    }
+
+    suspend fun resolve(playlist: Playlist, need: Int, excluded: Set<Any>): List<Any> = withContext(Dispatchers.IO) {
+        val own = LocalPlaylists.find(playlist.urn)
+        if (own == null && excluded.isEmpty()) {
+            resolved[playlist.urn]?.takeIf { it.size >= need }?.let { return@withContext it.take(need) }
         }
-        return picked.mapNotNull { it.artModel("t120x120") }
+        val picked = mutableListOf<Any>()
+        val hashes = mutableListOf<Long>()
+        val seenArt = mutableSetOf<String>()
+        suspend fun collect(tracks: List<Track>) {
+            if (picked.size >= need) return
+            for (batch in candidates(tracks, excluded, seenArt).chunked(need)) {
+                val values = if (Prefs.offline) List(batch.size) { null } else coroutineScope {
+                    batch.map { (track, _) -> async { imageHash(track) } }.awaitAll()
+                }
+                for ((i, entry) in batch.withIndex()) {
+                    val hash = values[i]
+                    if (hash != null && hashes.any { java.lang.Long.bitCount(it xor hash) <= 6 }) continue
+                    picked += entry.second
+                    if (hash != null) hashes += hash
+                    if (picked.size == need) return
+                }
+            }
+        }
+        if (own != null) {
+            collect(own.tracks)
+            if (picked.size == need || own.localOnly || own.tracksLoaded || own.remoteUrn == null || own.ops.isNotEmpty()) return@withContext picked
+        }
+        val remote = own?.remoteUrn ?: playlist.urn
+        PlaylistSnapshots.get(remote)?.let { collect(it) }
+        if (!Prefs.offline && picked.size < need) {
+            val seenTracks = mutableSetOf<String>()
+            var page = 0
+            while (picked.size < need && !Prefs.offline) {
+                val response = try { Api.playlistTracks(remote, page, limit = 50) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { break }
+                val previousSize = seenTracks.size
+                response.collection.forEach { seenTracks.add(it.urn) }
+                if (seenTracks.size == previousSize) break
+                collect(response.collection)
+                if (!response.has_more) break
+                page++
+            }
+        }
+        if (own == null && picked.size == 3 && excluded.isEmpty()) resolved[playlist.urn] = picked.toList()
+        picked
     }
 
     private suspend fun imageHash(track: Track): Long? {

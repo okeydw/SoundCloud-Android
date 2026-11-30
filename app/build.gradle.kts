@@ -5,8 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-val appVersionName = "0.4.7"
-val appVersionCode = 14
+val appVersionName = "0.4.8"
+val appVersionCode = 15
 
 android {
     namespace = "com.scd.android"
@@ -54,9 +54,11 @@ android {
     sourceSets {
         getByName("lite") {
             java.srcDir("src/shared/java")
+            java.srcDir("src/discord/java")
         }
         getByName("full") {
             java.srcDir("src/shared/java")
+            java.srcDir("src/discord/java")
         }
     }
 

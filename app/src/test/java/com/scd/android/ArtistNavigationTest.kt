@@ -14,12 +14,23 @@ class ArtistNavigationTest {
             enrichment = TrackEnrichment(primary_artist = EnrichmentArtist("artist-a", "Singer")),
         )
         assertEquals(listOf(TrackArtistLink("Singer", ArtistDestination.Catalog("artist-a"))), track.artistLinks())
+        assertEquals("Singer", track.displayArtist)
+    }
+
+    @Test
+    fun publisherCreditIsDisplayedWhenTheUploaderIsALabel() {
+        val t = Track(urn = "test:publisher", title = "Artist A & Artist B — Song", user = uploader,
+            publisher_metadata = TrackPublisher("Artist A & Artist B"))
+        assertEquals("Song", t.displayTitle)
+        assertEquals("Artist A & Artist B", t.displayArtist)
+        assertNull(t.artistLinks().single().destination)
     }
 
     @Test
     fun trackWithoutEnrichmentKeepsUploaderProfile() {
         val track = Track(urn = "soundcloud:tracks:1", user = uploader)
         assertEquals(listOf(TrackArtistLink("Label", ArtistDestination.Profile("soundcloud:users:123"))), track.artistLinks())
+        assertEquals("Label", track.displayArtist)
         assertNull(track.copy(user = uploader.copy(urn = "soundcloud:tracks:123")).artistLinks().single().destination)
     }
 
@@ -36,6 +47,7 @@ class ArtistNavigationTest {
             )),
         )
         assertEquals(listOf("Singer", "Guest", "Unmatched"), track.artistLinks().map { it.name })
+        assertEquals("Singer, Guest, Unmatched", track.displayArtist)
         assertEquals(ArtistDestination.Catalog("artist-b"), track.artistLinks()[1].destination)
         assertNull(track.artistLinks()[2].destination)
     }

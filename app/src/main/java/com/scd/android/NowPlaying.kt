@@ -13,6 +13,7 @@ object NowPlaying {
     var metadata by mutableStateOf<MediaMetadata?>(null)
         private set
     val title by derivedStateOf { metadata?.formattedTitle.orEmpty() }
+    val trackLink: String? get() = metadata?.extras?.getString("permalink_url")
     var artist by mutableStateOf("")
     var artistUrn by mutableStateOf<String?>(null)
     var artworkUri by mutableStateOf<String?>(null)

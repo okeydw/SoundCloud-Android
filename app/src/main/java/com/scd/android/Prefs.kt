@@ -3,6 +3,7 @@ package com.scd.android
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -60,6 +61,28 @@ object Prefs {
     var hideTitleArtists by mutableStateOf(true)
         private set
     var keepPlayerAwake by mutableStateOf(false)
+        private set
+    var videoOrder by mutableStateOf(VideoCovers.kinds)
+        private set
+    var disabledVideoKinds by mutableStateOf(emptySet<String>())
+        private set
+    var videoArtwork by mutableStateOf(false)
+        private set
+    var immersiveZoom by mutableStateOf(0)
+        private set
+    var lyricsVideo by mutableStateOf(false)
+        private set
+    var videoBehind by mutableStateOf(false)
+        private set
+    var coverOpacity by mutableIntStateOf(0)
+        private set
+    var presence by mutableStateOf(PresencePreferences())
+        private set
+    var lyricsWords by mutableStateOf(true)
+        private set
+    var normalizeVolume by mutableStateOf(false)
+        private set
+    var skipEdgeSilence by mutableStateOf(false)
         private set
     var immersiveArtwork by mutableStateOf(false)
         private set
@@ -163,6 +186,8 @@ object Prefs {
         private set
     var carScenarios by mutableStateOf("")
         private set
+    var crossfadeCurve by mutableStateOf("power")
+        private set
     var crossfadeSeconds by mutableStateOf(3)
         private set
     var launcherIcon by mutableStateOf("")
@@ -201,6 +226,19 @@ object Prefs {
         language = sp.getString("language", "system") ?: "system"
         hideTitleArtists = sp.getBoolean("hide_title_artists", true)
         keepPlayerAwake = sp.getBoolean("keep_player_awake", false)
+        videoOrder = VideoCovers.order(sp.getString("video_kind_order", null))
+        disabledVideoKinds = sp.getString("video_kinds_off", "").orEmpty().split(',').filter { it in VideoCovers.kinds }.toSet()
+        videoArtwork = sp.getBoolean("video_artwork", false)
+        immersiveZoom = sp.getInt("immersive_zoom", 0).takeIf { it in 50..200 } ?: 0
+        lyricsVideo = sp.getBoolean("lyrics_video_background", false)
+        videoBehind = sp.getBoolean("video_behind", false)
+        coverOpacity = sp.getInt("video_cover_opacity", 0).coerceIn(0, 100)
+        presence = sp.getString("discord_presence_preferences", null)?.let { saved ->
+            runCatching { kotlinx.serialization.json.Json.decodeFromString(PresencePreferences.serializer(), saved) }.getOrNull()
+        } ?: PresencePreferences()
+        lyricsWords = sp.getBoolean("lyrics_words", true)
+        normalizeVolume = sp.getBoolean("normalize_volume", false)
+        skipEdgeSilence = sp.getBoolean("skip_edge_silence", false)
         immersiveArtwork = sp.getBoolean("immersive_artwork", false)
         backgroundImage = sp.getString("background_image", null)?.takeIf { java.io.File(it).exists() }
         backgroundBlur = sp.getBoolean("background_blur", true)
@@ -254,6 +292,7 @@ object Prefs {
         carAutostart = sp.getBoolean("car_autostart", true)
         carEq = sp.getString("car_eq", "") ?: ""
         carScenarios = sp.getString("car_scenarios", "") ?: ""
+        crossfadeCurve = sp.getString("crossfade_curve", "power") ?: "power"
         crossfadeSeconds = sp.getInt("crossfade_seconds", 3).coerceIn(1, 30)
         launcherIcon = sp.getString("launcher_icon", "") ?: ""
         ymToken = sp.getString("ym_token", "") ?: ""
@@ -301,6 +340,12 @@ object Prefs {
     fun changeCarEq(value: String) {
         carEq = value
         sp.edit().putString("car_eq", value).apply()
+    }
+
+    fun changeCrossfadeCurve(value: String) {
+        if (value !in listOf("power", "linear", "smooth")) return
+        crossfadeCurve = value
+        sp.edit().putString("crossfade_curve", value).apply()
     }
 
     fun changeCrossfadeSeconds(value: Int) {
@@ -493,24 +538,26 @@ object Prefs {
         sp.edit().putBoolean("auto_cache_likes", value).apply()
     }
 
-    private var eqTrack: String? = null
+    var eqTrack by mutableStateOf<String?>(null)
+        private set
     var trackEqActive by mutableStateOf(false)
         private set
 
     private var savedTrackSetting by mutableStateOf<TrackEqSetting?>(null)
     private fun currentTrackSetting() = TrackEqSetting(eqEnabled, eqGains, eqPresetId, eqPreamp, playback)
-    val trackEqSaved: Boolean get() = trackEqActive && savedTrackSetting == currentTrackSetting()
+    val trackEqSaved: Boolean get() = savedTrackSetting == currentTrackSetting()
 
     fun activateTrackEq(urn: String?, force: Boolean = false) {
         if (!force && urn == eqTrack) return
         eqTrack = urn
         val wasActive = trackEqActive
-        val saved = if (urn == null || carEqBackup() != null) null else sp.getString("track_eq:$urn", null)?.let {
+        val stored = if (urn == null) null else sp.getString("track_eq:$urn", null)?.let {
             runCatching { kotlinx.serialization.json.Json.decodeFromString(TrackEqSetting.serializer(), it) }.getOrNull()
         }
+        val saved = stored.takeIf { carEqBackup() == null }
         playbackBeforeTrack = if (wasActive) globalPlayback() else playback
         playback = saved?.playback?.normalized() ?: playbackBeforeTrack
-        savedTrackSetting = null
+        savedTrackSetting = stored
         trackEqActive = saved != null
         if (saved != null) {
             eqEnabled = saved.enabled
@@ -528,14 +575,14 @@ object Prefs {
     }
 
     fun bindTrackEq(urn: String, bind: Boolean) {
-        if (urn != eqTrack || carEqBackup() != null) return
+        if (urn != eqTrack) return
         if (bind) {
             val config = currentTrackSetting()
             val editor = sp.edit().putString("track_eq:$urn", kotlinx.serialization.json.Json.encodeToString(TrackEqSetting.serializer(), config))
-            if (!trackEqActive && playback != playbackBeforeTrack) editor.putPlayback(playbackBeforeTrack)
+            if (carEqBackup() == null && !trackEqActive && playback != playbackBeforeTrack) editor.putPlayback(playbackBeforeTrack)
             editor.apply()
             savedTrackSetting = config
-            trackEqActive = true
+            trackEqActive = carEqBackup() == null
         } else {
             sp.edit().remove("track_eq:$urn").apply()
             activateTrackEq(urn, force = true)
@@ -581,6 +628,7 @@ object Prefs {
     }
 
     fun saveStar(value: Boolean) {
+        if (star != value) changeApiStar(value)
         if (star != value) QualityLadder.forgetRefusal()
         star = value
         sp.edit().putBoolean("star", value).apply()
@@ -594,6 +642,33 @@ object Prefs {
     fun saveUsername(value: String?) {
         username = value
         sp.edit().putString("username", value).apply()
+    }
+
+    private var pinsRevision by mutableIntStateOf(0)
+    fun playlistPinned(urn: String): Boolean {
+        pinsRevision
+        return sp.getBoolean("playlist_pin_" + userUrn.orEmpty() + "_" + urn, false)
+    }
+    fun togglePlaylistPin(urn: String) {
+        sp.edit().putBoolean("playlist_pin_" + userUrn.orEmpty() + "_" + urn, !playlistPinned(urn)).apply()
+        pinsRevision++
+    }
+
+    fun starDates(urn: String) = sp.getLong("star_since_$urn", 0L) to sp.getLong("star_until_$urn", 0L)
+    fun saveStarDates(urn: String, since: Long, until: Long) {
+        sp.edit().putLong("star_since_$urn", since).putLong("star_until_$urn", until).apply()
+    }
+
+    internal fun audioMeasurement(key: String): String? = sp.getString("audio_measure_v1_$key", null)
+    internal fun saveAudioMeasurement(key: String, value: String) {
+        sp.edit().putString("audio_measure_v1_$key", value).apply()
+    }
+
+    fun profileLink(urn: String) = sp.getString("profile_link_$urn", null)
+    fun saveProfileLink(urn: String, link: String?) {
+        if (link?.startsWith("https://soundcloud.com/") == true) {
+            sp.edit().putString("profile_link_$urn", link.substringBefore('?').substringBefore('#')).apply()
+        }
     }
 
     fun saveUserUrn(value: String?) {
@@ -650,6 +725,68 @@ object Prefs {
     fun changeKeepPlayerAwake(value: Boolean) {
         keepPlayerAwake = value
         sp.edit().putBoolean("keep_player_awake", value).apply()
+    }
+
+    fun moveVideoKind(kind: String, direction: Int) {
+        val from = videoOrder.indexOf(kind)
+        val to = from + direction
+        if (from < 0 || to !in videoOrder.indices) return
+        videoOrder = videoOrder.toMutableList().apply { add(to, removeAt(from)) }
+        sp.edit().putString("video_kind_order", videoOrder.joinToString(",")).apply()
+    }
+
+    fun enableVideoKind(kind: String, enabled: Boolean) {
+        if (kind !in VideoCovers.kinds) return
+        disabledVideoKinds = if (enabled) disabledVideoKinds - kind else disabledVideoKinds + kind
+        sp.edit().putString("video_kinds_off", disabledVideoKinds.joinToString(",")).apply()
+    }
+
+    fun changeVideoArtwork(value: Boolean) {
+        videoArtwork = value
+        sp.edit().putBoolean("video_artwork", value).apply()
+    }
+
+    fun changeImmersiveZoom(percent: Int) {
+        immersiveZoom = percent.coerceIn(50, 200)
+        sp.edit().putInt("immersive_zoom", immersiveZoom).apply()
+    }
+
+    fun changeLyricsVideo(value: Boolean) {
+        lyricsVideo = value
+        sp.edit().putBoolean("lyrics_video_background", value).apply()
+    }
+
+    fun changeVideoBehind(value: Boolean) {
+        videoBehind = value
+        sp.edit().putBoolean("video_behind", value).apply()
+    }
+    fun changeCoverOpacity(value: Int) {
+        coverOpacity = value.coerceIn(0, 100)
+        sp.edit().putInt("video_cover_opacity", coverOpacity).apply()
+    }
+    fun lyricsOffset(urn: String): Int = sp.getInt("lyrics_offset_" + urn, 0)
+
+    fun changeLyricsOffset(urn: String, ms: Int) {
+        sp.edit().putInt("lyrics_offset_" + urn, ms.coerceIn(-15000, 15000)).apply()
+    }
+
+    fun changePresence(value: PresencePreferences) {
+        presence = value
+        sp.edit().putString("discord_presence_preferences", kotlinx.serialization.json.Json.encodeToString(PresencePreferences.serializer(), value)).apply()
+    }
+
+    fun changeLyricsWords(value: Boolean) {
+        lyricsWords = value
+        sp.edit().putBoolean("lyrics_words", value).apply()
+    }
+    fun changeNormalizeVolume(value: Boolean) {
+        normalizeVolume = value
+        sp.edit().putBoolean("normalize_volume", value).apply()
+    }
+
+    fun changeSkipEdgeSilence(value: Boolean) {
+        skipEdgeSilence = value
+        sp.edit().putBoolean("skip_edge_silence", value).apply()
     }
 
     fun changeImmersiveArtwork(value: Boolean) {

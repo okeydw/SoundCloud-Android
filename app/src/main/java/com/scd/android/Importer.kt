@@ -64,6 +64,7 @@ object YouTubeImport {
             val ok = runCatching { client.download(a, tmp) }.onFailure { last = it }.getOrDefault(false)
             if (ok) {
                 Logs.add("youtube", "${track.title.take(24)}: ${a.client} ${a.mime.substringBefore(';')} ${a.bitrate / 1000}k")
+                YoutubeCaptions.afterDownload(id)
                 return true
             }
         }

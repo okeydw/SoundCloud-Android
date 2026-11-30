@@ -41,10 +41,9 @@ object Endpoints {
 
     private const val ORIGIN_ZONE = "scnative.dev"
     private const val MAX_RELAY = 16
-    private val DEFAULT_RELAYS = listOf("r1", "r2")
+    private val DEFAULT_RELAYS = listOf("r1", "r2", "r3", "r4")
 
-    @Volatile
-    var relayNodes: List<String> = DEFAULT_RELAYS
+    var relayNodes by mutableStateOf(DEFAULT_RELAYS)
         private set
 
     private fun relayHosts(service: String) = relayNodes.map { "https://$service.$it.$RELAY_ZONE" }
@@ -83,7 +82,7 @@ object Endpoints {
     val starApiActive: Boolean get() = Prefs.star && Prefs.apiStar
 
     fun serviceHosts(service: String): List<String> =
-        (listOf(activeNode) + relayNodes).distinct().filter { it.matches(Regex("r\\d{1,2}")) }
+        if (relayMode in ProRelay.nodes) listOf("https://$service.scnative.dev") else (listOf(activeNode) + relayNodes).distinct().filter { it.matches(Regex("r\\d{1,2}")) }
             .map { "https://$service.$it.$RELAY_ZONE" }
             .ifEmpty { DEFAULT_RELAYS.map { "https://$service.$it.$RELAY_ZONE" } }
 
@@ -95,8 +94,7 @@ object Endpoints {
         return serviceHosts("api-star") + main
     }
 
-    @Volatile
-    var apiIndex = 0
+    var apiIndex by androidx.compose.runtime.mutableIntStateOf(0)
         private set
 
     @Volatile
@@ -119,7 +117,7 @@ object Endpoints {
         apiIndex = sp.getInt("api2", 0).coerceIn(0, apiHosts.lastIndex)
         streamIndex = sp.getInt("stream2", 0).coerceIn(0, streamHosts.lastIndex)
         imageIndex = sp.getInt("image2", 0).coerceIn(0, imageHosts.lastIndex)
-        relayMode = sp.getString("relay_mode", AUTO) ?: AUTO
+        relayMode = sp.getString("relay_mode", AUTO)?.takeUnless { it == DIRECT } ?: AUTO
     }
 
     var relayMode by mutableStateOf(AUTO)
@@ -131,10 +129,10 @@ object Endpoints {
 
     val nodes: List<String> get() = listOf(DIRECT) + relayNodes
 
-    val activeNode: String get() = nodes.getOrElse(apiIndex) { DIRECT }
+    val activeNode: String get() = relayMode.takeIf { it in ProRelay.nodes } ?: nodes.getOrElse(apiIndex) { DIRECT }
 
     fun hostOf(node: String): String =
-        if (node == DIRECT) "api.$ORIGIN_ZONE" else "api.$node.$RELAY_ZONE"
+        if (node in ProRelay.nodes) "$node.pro.scnative.dev" else if (node == DIRECT) "api.$ORIGIN_ZONE" else "api.$node.$RELAY_ZONE"
 
     private fun applyNode(node: String) {
         val i = nodes.indexOf(node)
@@ -152,7 +150,7 @@ object Endpoints {
     const val PROBE_BYTES = 64L * 1024
 
     private val volumeClient by lazy {
-        Api.http.newBuilder()
+        Api.http.newBuilder().apply { interceptors().remove(AndroidProRelay) }
             .cache(null)
             .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
@@ -198,11 +196,14 @@ object Endpoints {
     }
 
     suspend fun choose(node: String) {
+        if (node != AUTO && node !in nodes && node !in ProRelay.nodes) return
         relayMode = node
         if (::sp.isInitialized) sp.edit().putString("relay_mode", node).apply()
         if (node == AUTO) {
             val list = statuses.ifEmpty { measure() }
-            bestNode(list)?.let { applyNode(it) }
+            if (relayMode == AUTO) bestNode(list)?.let { applyNode(it) }
+        } else if (node in ProRelay.nodes) {
+            Logs.add("host", "node → $node.pro.scnative.dev")
         } else {
             applyNode(node)
         }
@@ -277,7 +278,7 @@ object Endpoints {
     }
 
     private val quickClient by lazy {
-        Api.http.newBuilder()
+        Api.http.newBuilder().apply { interceptors().remove(AndroidProRelay) }
             .cache(null)
             .connectTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
@@ -360,8 +361,11 @@ object Endpoints {
     }
 
     suspend fun probeAll() {
+        if (relayMode in ProRelay.nodes) return
         runCatching { discoverRelays() }
+        if (relayMode in ProRelay.nodes) return
         val list = measure()
+        if (relayMode in ProRelay.nodes) return
         val mode = relayMode
         val manual = mode != AUTO && list.any { it.node == mode }
         val target = when {

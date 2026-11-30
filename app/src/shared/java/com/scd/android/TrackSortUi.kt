@@ -45,7 +45,6 @@ class TrackSortState(initial: TrackOrder = TrackOrder()) {
             isScUrn(track.urn) && track.urn !in checked && when (mode) {
                 TrackSort.RELEASED -> releaseDay(track.enrichment?.release_date) == null && releaseDay(track.release_date) == null && releaseDay(track.created_at) == null
                 TrackSort.PLAYS -> track.playback_count == null
-                TrackSort.LIKES -> track.favoritings_count == null && track.likes_count == null
                 TrackSort.REPOSTS -> track.reposts_count == null
                 else -> false
             }
@@ -142,7 +141,7 @@ fun TrackSortBar(
                     DropdownMenuItem(
                         modifier = Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(14.dp)).then(if (state.order.mode == mode) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) else Modifier),
                         text = { Text(stringResource(sortLabel(mode, playlist)), style = MaterialTheme.typography.bodyMedium) },
-                        onClick = { choose(TrackOrder(mode)) },
+                        onClick = { choose(if (state.order.mode == mode) TrackOrder() else TrackOrder(mode)) },
                         enabled = !loading && !state.busy,
                         leadingIcon = { Icon(painterResource(sortIcon(mode)), null, Modifier.size(18.dp)) },
                         trailingIcon = { if (state.order.mode == mode) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary) },

@@ -95,5 +95,7 @@ object Support {
         open(context, "$API_ISSUES?title=${Uri.encode("[Android] ")}&body=${Uri.encode(body)}")
     }
 
+    fun syncGuide(context: Context) = open(context, AccountSyncStatus.GUIDE)
+
     fun apiDiscord(context: Context) = open(context, API_DISCORD)
 }

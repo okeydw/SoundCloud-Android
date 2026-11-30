@@ -1,5 +1,8 @@
 package com.scd.android
 
+import coil.compose.AsyncImage
+import androidx.compose.foundation.background
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -82,43 +85,61 @@ fun LyricsSheet(urn: String, title: String, controller: MediaController, onClose
 
 
     SheetFrame(title, onClose) {
-        Column(Modifier.fillMaxSize()) {
-            if (data?.source == "self_gen" && data.hasText) Text(stringResource(R.string.lyrics_generated), modifier = Modifier.padding(16.dp))
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                val synced = remember(data) { data?.syncedLrc?.let { parseLrc(it) }.orEmpty() }
-                val plain = data?.plainText
-                when {
-                    loading -> Column(
-                        Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        CircularProgressIndicator()
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            stringResource(if (data?.status == "pending") R.string.lyrics_pending else R.string.lyrics_loading),
+        Box(Modifier.fillMaxSize()) {
+            val surface = MaterialTheme.colorScheme.surface
+            LyricsVideoBackground(urn, Modifier.matchParentSize(), surface) {
+                if (Prefs.lyricsVideo && Prefs.videoArtwork) {
+                    AsyncImage(
+                        model = NowPlaying.artworkUri, contentDescription = null,
+                        modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop,
+                    )
+                    Box(Modifier.matchParentSize().background(surface.copy(alpha = 0.80f)))
+                }
+            }
+            Column(Modifier.fillMaxSize()) {
+                LyricsToolbar(urn, lyrics)
+                var timing by androidx.compose.runtime.remember(urn) { androidx.compose.runtime.mutableStateOf(Prefs.lyricsOffset(urn)) }
+                if (data?.hasText == true) LyricInfo(data.source, !data.syncedLrc.isNullOrBlank() || !data.syncedWords.isNullOrBlank(), timing) {
+                    timing = it
+                    Prefs.changeLyricsOffset(urn, it)
+                }
+                if (data?.source == "self_gen" && data.hasText) Text(stringResource(R.string.lyrics_generated), modifier = Modifier.padding(16.dp))
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    val synced = remember(data) { data?.lines().orEmpty() }
+                    val plain = data?.plainText
+                    when {
+                        loading -> Column(
+                            Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            CircularProgressIndicator()
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                stringResource(if (data?.status == "pending") R.string.lyrics_pending else R.string.lyrics_loading),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        lyrics.failed || data?.status == "pending" -> Column(
+                            Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(stringResource(if (lyrics.failed) R.string.lyrics_failed else R.string.lyrics_pending), textAlign = TextAlign.Center)
+                            androidx.compose.material3.TextButton(onClick = lyrics::retry) { Text(stringResource(R.string.retry_action)) }
+                        }
+                        synced.any { it.text.isNotBlank() } -> SyncedLyrics(synced, controller, timing)
+                        !plain.isNullOrBlank() -> Text(
+                            plain,
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                        )
+                        else -> Text(
+                            stringResource(R.string.lyrics_none),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(32.dp),
                         )
                     }
-                    lyrics.failed || data?.status == "pending" -> Column(
-                        Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(stringResource(if (lyrics.failed) R.string.lyrics_failed else R.string.lyrics_pending), textAlign = TextAlign.Center)
-                        androidx.compose.material3.TextButton(onClick = lyrics::retry) { Text(stringResource(R.string.retry_action)) }
-                    }
-                    synced.any { it.text.isNotBlank() } -> SyncedLyrics(synced, controller)
-                    !plain.isNullOrBlank() -> Text(
-                        plain,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-                    )
-                    else -> Text(
-                        stringResource(R.string.lyrics_none),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(32.dp),
-                    )
                 }
             }
         }
@@ -126,9 +147,9 @@ fun LyricsSheet(urn: String, title: String, controller: MediaController, onClose
 }
 
 @Composable
-private fun SyncedLyrics(lines: List<LyricLine>, controller: MediaController) {
+private fun SyncedLyrics(lines: List<LyricLine>, controller: MediaController, timing: Int) {
     val position = NowPlaying.position
-    val current = lines.indexOfLast { it.timeMs <= position + 300 }.coerceAtLeast(0)
+    val current = lines.indexOfLast { it.timeMs <= position - timing }.coerceAtLeast(0)
     val state = rememberLazyListState()
     LaunchedEffect(current) {
         state.animateScrollToItem((current - 3).coerceAtLeast(0))
@@ -142,7 +163,7 @@ private fun SyncedLyrics(lines: List<LyricLine>, controller: MediaController) {
         itemsIndexed(lines) { i, line ->
             val active = i == current
             Text(
-                line.text,
+                lyricText(line, lines.getOrNull(i + 1)?.timeMs, active, timing, MaterialTheme.colorScheme.primary),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 color = if (active) {
@@ -150,7 +171,7 @@ private fun SyncedLyrics(lines: List<LyricLine>, controller: MediaController) {
                 } else {
                     MaterialTheme.colorScheme.onSurface.copy(alpha = if (i < current) 0.35f else 0.6f)
                 },
-                modifier = Modifier.fillMaxWidth().clickable { controller.seekTo(line.timeMs) },
+                modifier = Modifier.fillMaxWidth().clickable { controller.seekTo((line.timeMs + timing).coerceAtLeast(0L)) },
             )
         }
     }

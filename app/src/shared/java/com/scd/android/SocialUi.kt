@@ -175,6 +175,7 @@ fun AuraPickerDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val current = Auras.mine
     var hex by remember { mutableStateOf(current?.custom_hex ?: Auras.DEFAULT_HEX) }
+    var palette by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     fun apply(id: String) {
         if (!Prefs.star) {
@@ -188,7 +189,17 @@ fun AuraPickerDialog(onDismiss: () -> Unit) {
             if (ok) onDismiss() else toast(context, R.string.aura_failed)
         }
     }
-    AppDialog(onDismiss) {
+    var sample by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    val openImage = rememberPalettePhoto { sample = it }
+    if (palette) AppDialog({ palette = false }) {
+        Column(Modifier.padding(16.dp)) {
+            SpectrumPicker(Auras.parseHex(hex) ?: 0xffcc55ee.toInt(), stringResource(R.string.color_reset),
+                stringResource(R.string.image_eyedropper), { hex = Auras.DEFAULT_HEX }, openImage, sample, { sample = null }) { value ->
+                hex = "#" + (value and 0xffffff).toString(16).padStart(6, '0').uppercase()
+            }
+            TextButton(onClick = { palette = false }) { Text(stringResource(R.string.save)) }
+        }
+    } else AppDialog(onDismiss) {
         Column(Modifier.padding(24.dp)) {
             Text(stringResource(R.string.aura_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
@@ -223,7 +234,7 @@ fun AuraPickerDialog(onDismiss: () -> Unit) {
                 Box(
                     Modifier
                         .size(40.dp)
-                        .clip(CircleShape)
+                        .clip(CircleShape).clickable(enabled = !saving && Prefs.star) { palette = true }
                         .background(parsed ?: MaterialTheme.colorScheme.surfaceVariant)
                         .border(if (current?.aura_id == Auras.CUSTOM) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape),
                 )

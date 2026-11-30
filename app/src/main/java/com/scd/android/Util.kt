@@ -1,6 +1,7 @@
 package com.scd.android
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
@@ -8,8 +9,9 @@ import androidx.media3.common.MediaMetadata
 import java.io.File
 
 private const val ORIGINAL_TITLE = "original_track_title"
+private const val UPLOADER_NAME = "uploader_name"
 
-private object QueuedTracks {
+internal object QueuedTracks {
     private val map = object : LinkedHashMap<String, Track>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Track>?): Boolean = size > 6000
     }
@@ -23,22 +25,21 @@ private object QueuedTracks {
 
 fun Track.toMediaItem(): MediaItem {
     QueuedTracks.put(this)
-    val local = if (Downloads.isDownloaded(urn)) Downloads.fileFor(urn) else null
+    val uri = if (Downloads.isDownloaded(urn)) downloadUri(urn) else Api.streamUrl(urn).toUri()
     val gp = goPlus
     if (gp) ScDataSource.markGoPlus(urn)
     ScDataSource.noteStorageQuality(urn, scdMeta?.storage_quality)
     val durationMs = displayDuration
     ScDataSource.expectDuration(urn, durationMs)
-    val localArt = Downloads.artPathOrNull(urn)
-    val artwork = localArt?.let { File(it).toUri() } ?: Api.artworkUrl(artwork_url)?.toUri()
+    val artwork = playerArtworkUri()
     val artists = titleCredits()
     return MediaItem.Builder()
         .setMediaId(urn)
-        .setUri(local?.toUri() ?: Api.streamUrl(urn).toUri())
+        .setUri(uri)
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(formattedTrackTitle(title, user?.username.orEmpty(), artists))
-                .setArtist(user?.username)
+                .setArtist(displayArtist)
                 .setDurationMs(durationMs.takeIf { it > 0 })
                 .setArtworkUri(artwork)
                 .apply {
@@ -51,6 +52,7 @@ fun Track.toMediaItem(): MediaItem {
                 .setExtras(
                     Bundle().apply {
                         putString(ORIGINAL_TITLE, title)
+                        putString(UPLOADER_NAME, user?.username.orEmpty())
                         if (artists.isNotEmpty()) putStringArrayList("credited_artists", ArrayList(artists))
                         putString("artist_urn", user?.urn)
                         putString("artwork_url", artwork_url)
@@ -69,16 +71,25 @@ fun Track.toMediaItem(): MediaItem {
 val MediaMetadata.originalTitle: String?
     get() = extras?.getString(ORIGINAL_TITLE) ?: title?.toString()
 
+internal val MediaMetadata.uploaderName: String
+    get() = extras?.getString(UPLOADER_NAME) ?: artist?.toString().orEmpty()
+
 val MediaMetadata.formattedTitle: String
-    get() = formattedTrackTitle(originalTitle.orEmpty(), artist?.toString().orEmpty(), extras?.getStringArrayList("credited_artists").orEmpty())
+    get() = formattedTrackTitle(originalTitle.orEmpty(), uploaderName, extras?.getStringArrayList("credited_artists").orEmpty())
 
 fun MediaItem.withCurrentTitle(): MediaItem {
     val md = mediaMetadata
     val original = md.originalTitle ?: return this
-    val display = md.formattedTitle
-    if (display == md.title?.toString()) return this
-    val extras = Bundle(md.extras ?: Bundle.EMPTY).apply { putString(ORIGINAL_TITLE, original) }
-    return buildUpon().setMediaMetadata(md.buildUpon().setTitle(display).setExtras(extras).build()).build()
+    val track = QueuedTracks.get(mediaId) ?: Downloads.savedTrack(mediaId)
+    val display = track?.displayTitle ?: md.formattedTitle
+    val artist = track?.displayArtist?.takeIf { it.isNotBlank() } ?: md.artist?.toString()
+    if (display == md.title?.toString() && artist == md.artist?.toString()) return this
+    val extras = Bundle(md.extras ?: Bundle.EMPTY).apply {
+        putString(ORIGINAL_TITLE, track?.title ?: original)
+        putString(UPLOADER_NAME, track?.user?.username ?: md.uploaderName)
+        track?.titleCredits()?.let { putStringArrayList("credited_artists", ArrayList(it)) }
+    }
+    return buildUpon().setMediaMetadata(md.buildUpon().setTitle(display).setArtist(artist).setExtras(extras).build()).build()
 }
 
 fun MediaItem.toTrackOrNull(): Track? {
@@ -97,9 +108,17 @@ fun MediaItem.toTrackOrNull(): Track? {
         genre = md.extras?.getString("genre"),
         user = TrackUser(
             urn = md.extras?.getString("artist_urn"),
-            username = md.artist?.toString() ?: "",
+            username = md.uploaderName,
         ),
     )
+}
+
+fun shareText(context: android.content.Context, text: String) {
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_TEXT, text)
+    }
+    runCatching { context.startActivity(android.content.Intent.createChooser(send, null)) }
 }
 
 fun formatDuration(ms: Long): String {
@@ -165,8 +184,17 @@ fun formatCount(n: Int): String = when {
     else -> n.toString()
 }
 
+internal fun Track.playerArtworkUri(queued: Uri? = null): Uri? {
+    val artwork = artModel()
+    if (artwork is File) return artwork.toUri()
+    if (queued != null && (queued.scheme != "file" || queued.path?.let { File(it).isFile } == true)) return queued
+    return (artwork as? String)?.toUri()
+}
+
 fun Track.artModel(size: String = "t500x500"): Any? =
-    Downloads.artPathOrNull(urn)?.let { File(it) } ?: Api.artworkUrl(artwork_url, size)
+    Downloads.artPathOrNull(urn)?.let { File(it) } ?: if (urn.startsWith("youtube:tracks:")) {
+        artwork_url?.takeIf { it.startsWith("https://") } ?: VideoCovers.thumbnails(this).lastOrNull()
+    } else Api.artworkUrl(artwork_url, size)
 
 fun isNewerVersion(latest: String, current: String): Boolean {
     fun parts(s: String) = s.trimStart('v', 'V').split('.', '-', '+').mapNotNull { it.toIntOrNull() }

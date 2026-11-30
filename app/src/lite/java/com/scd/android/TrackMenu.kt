@@ -59,7 +59,7 @@ fun TrackMenuDialog(track: Track, onDismiss: () -> Unit, onPlay: () -> Unit, onR
                     Column {
                         Text(track.displayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            track.user?.username ?: "",
+                            track.displayArtist,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
                         )

@@ -41,7 +41,7 @@ object Library {
         runCatching { Api.me() }.onSuccess {
             if (it.username.isNotEmpty()) Prefs.saveUsername(it.username)
             Prefs.saveAvatar(it.avatar_url)
-            it.urn?.takeIf { u -> u.isNotEmpty() }?.let { u -> Prefs.saveUserUrn(u) }
+            it.urn?.takeIf { u -> u.isNotEmpty() }?.let { u -> Prefs.saveUserUrn(u); Prefs.saveProfileLink(u, it.permalink_url) }
         }
     }
 

@@ -9,9 +9,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun TrackPresetButton(label: String, saved: Boolean, onClick: () -> Unit) {
+internal fun TrackPresetButton(label: String, saved: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(onClick = onClick, shape = CircleShape,
+    Surface(onClick = onClick, enabled = enabled, shape = CircleShape,
         color = if (saved) colors.primary.copy(alpha = 0.16f) else colors.onSurface.copy(alpha = 0.06f),
         border = BorderStroke(1.dp, if (saved) colors.primary else colors.outlineVariant)) {
         Text(label, modifier = androidx.compose.ui.Modifier.padding(horizontal = 18.dp, vertical = 12.dp),

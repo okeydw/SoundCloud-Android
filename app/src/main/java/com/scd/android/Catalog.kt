@@ -234,7 +234,8 @@ data class DiscordLink(
 @Serializable
 data class PaySubscription(
     val premium: Boolean = false,
-    val premium_until: Long = 0,
+    val premium_until: Long? = null,
+    val star_since: Long? = null,
     val discord: DiscordLink? = null,
 )
 

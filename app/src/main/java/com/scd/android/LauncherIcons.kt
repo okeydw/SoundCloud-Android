@@ -16,7 +16,37 @@ object LauncherIcons {
     const val VIOLET = "violet"
     const val BLUE = "blue"
     const val ORANGE = "orange"
-    val all = listOf(VIOLET, BLUE, ORANGE)
+    val labels = mapOf(
+        VIOLET to R.string.icon_violet,
+        BLUE to R.string.icon_blue,
+        ORANGE to R.string.icon_orange,
+        "ember" to R.string.icon_ember,
+        "mono" to R.string.icon_mono,
+        "glass" to R.string.icon_glass,
+        "dusk" to R.string.icon_dusk,
+        "wave" to R.string.icon_wave,
+        "porcelain" to R.string.icon_porcelain,
+        "sakura" to R.string.icon_sakura,
+        "vinyl" to R.string.icon_vinyl,
+        "aurora" to R.string.icon_aurora,
+        "neon" to R.string.icon_neon,
+        "moon" to R.string.icon_moon,
+        "holo" to R.string.icon_holo,
+        "paper" to R.string.icon_paper,
+        "pixel" to R.string.icon_pixel,
+        "jelly" to R.string.icon_jelly,
+        "gold" to R.string.icon_gold,
+        "phones" to R.string.icon_phones,
+        "cat" to R.string.icon_cat,
+        "synthwave" to R.string.icon_synthwave,
+        "cassette" to R.string.icon_cassette,
+        "classic" to R.string.icon_classic,
+    )
+    private val all get() = labels.keys
+
+    fun preview(context: Context, id: String) = context.packageManager.getActivityInfo(
+        ComponentName(context.packageName, alias(id)), PackageManager.MATCH_DISABLED_COMPONENTS,
+    ).loadIcon(context.packageManager)
 
     private fun alias(id: String) = "com.scd.android.Icon" + id.replaceFirstChar { it.uppercase() }
 
@@ -36,20 +66,29 @@ object LauncherIcons {
     }
 
     fun apply(context: Context, id: String): Boolean {
-        if (id !in all || id == current(context)) return false
+        if (id !in all) return false
+        val previous = current(context)
+        if (previous == id) return false
         val pm = context.packageManager
+        val next = ComponentName(context.packageName, alias(id))
+        val old = ComponentName(context.packageName, alias(previous))
         return runCatching {
-            pm.setComponentEnabledSetting(
-                ComponentName(context.packageName, alias(id)),
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP,
-            )
-            all.filter { it != id }.forEach { other ->
-                pm.setComponentEnabledSetting(
-                    ComponentName(context.packageName, alias(other)),
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP,
-                )
+            val enabled = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            val disabled = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            val flags = PackageManager.DONT_KILL_APP
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                pm.setComponentEnabledSettings(listOf(
+                    PackageManager.ComponentEnabledSetting(next, enabled, flags),
+                    PackageManager.ComponentEnabledSetting(old, disabled, flags),
+                ))
+            } else {
+                pm.setComponentEnabledSetting(next, enabled, flags)
+                try {
+                    pm.setComponentEnabledSetting(old, disabled, flags)
+                } catch (error: RuntimeException) {
+                    pm.setComponentEnabledSetting(next, disabled, flags)
+                    throw error
+                }
             }
             Prefs.changeLauncherIcon(id)
             Logs.add("icon", "launcher → $id")

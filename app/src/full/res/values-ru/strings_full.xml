@@ -68,7 +68,7 @@
     <string name="source_radio">Радио по треку</string>
     <string name="source_queue">Очередь · %1$d из %2$d</string>
     <string name="source_track">Один трек</string>
-    <string name="offline_chip">офлайн</string>
+    <string name="offline_chip">Офлайн</string>
     <string name="dock_lyrics">Текст</string>
     <string name="dock_radio">Радио</string>
     <string name="queue">Очередь</string>

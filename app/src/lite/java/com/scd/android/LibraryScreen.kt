@@ -79,24 +79,6 @@ private fun greeting(): String {
 }
 
 @Composable
-private fun StarBadge() {
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            "★ " + stringResource(R.string.star_badge),
-            color = MaterialTheme.colorScheme.onPrimary,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-        )
-    }
-}
-
-@Composable
 fun LibraryScreen(
     play: (List<Track>, Track) -> Unit,
     onSignOut: () -> Unit,
@@ -119,16 +101,26 @@ fun LibraryScreen(
     }
 
     if (showSettings) {
-        SettingsScreen(
-            username = Prefs.username,
-            avatar = Prefs.avatarUrl,
-            onBack = { showSettings = false },
-            onLogout = {
-                showSettings = false
-                onSignOut()
-            },
-        )
-        return
+        val settingsState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+        if (view != LibView.Disliked) {
+            settingsState.SaveableStateProvider("settings") {
+                SettingsScreen(
+                    username = Prefs.username,
+                    avatar = Prefs.avatarUrl,
+                    accountExtras = {
+                        if (!offline) SettingsLink(R.drawable.ic_thumb_down, stringResource(R.string.disliked), stringResource(R.string.disliked_sub)) {
+                            view = LibView.Disliked
+                        }
+                    },
+                    onBack = { showSettings = false },
+                    onLogout = {
+                        showSettings = false
+                        onSignOut()
+                    },
+                )
+            }
+            return
+        }
     }
 
     BackHandler(enabled = view != LibView.Root) { view = LibView.Root }
@@ -169,7 +161,7 @@ fun LibraryScreen(
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier = Modifier.weight(1f, fill = false).copyProfileLink(),
                         )
                         if (Prefs.star) { Spacer(Modifier.width(6.dp)); StarBadge() }
                     }
@@ -214,13 +206,13 @@ fun LibraryScreen(
                 val remoteAlbums = Library.likedPlaylists.distinctBy { it.urn }.filter { pl -> pl.isAlbum && albums.none { it.source == "album:${pl.urn}" } }
                 if (albums.isNotEmpty() || remoteAlbums.isNotEmpty()) {
                     item { Text(stringResource(R.string.search_albums), Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
-                    items(albums.map { it.asPlaylist() } + remoteAlbums, key = { "album:" + it.urn }) { p ->
+                    items((albums.map { it.asPlaylist() } + remoteAlbums).sortedByDescending { Prefs.playlistPinned(it.urn) }, key = { "album:" + it.urn }) { p ->
                         LibRow(R.drawable.ic_album, p.title, playlist = p) {
                             view = LibView.PlaylistView(p.urn, p.title, LocalPlaylists.owns(p.urn))
                         }
                     }
                 }
-                items(LocalPlaylists.visible.filterNot { it.savedAlbum }, key = { "own:" + it.id }) { p ->
+                items(LocalPlaylists.visible.filterNot { it.savedAlbum }.sortedByDescending { Prefs.playlistPinned(it.asPlaylist().urn) }, key = { "own:" + it.id }) { p ->
                     LibRow(
                         R.drawable.ic_music,
                         p.title,
@@ -232,7 +224,7 @@ fun LibraryScreen(
                         view = LibView.PlaylistView(p.id, p.title)
                     }
                 }
-                items(Library.likedPlaylists.filterNot { it.isAlbum }.distinctBy { it.urn }, key = { "liked:" + it.urn }) { p ->
+                items((Library.likedPlaylists.filterNot { it.isAlbum }.distinctBy { it.urn }).sortedByDescending { Prefs.playlistPinned(it.urn) }, key = { "liked:" + it.urn }) { p ->
                     LibRow(
                         R.drawable.ic_music,
                         p.title,
@@ -324,27 +316,28 @@ fun LibraryScreen(
 
         is LibView.PlaylistView -> {
             val own = if (v.owned) LocalPlaylists.find(v.urn) else null
+            val editable = own?.takeUnless { it.savedAlbum }
             LibTracks(
                 title = own?.title ?: v.title,
                 onBack = { view = LibView.Root },
                 dimUndownloaded = offline,
                 loader = { page, fresh -> Library.playlistPage(v.urn, page, fresh, offline) },
                 downloadAll = !offline,
-                onRename = if (own == null) null else { newTitle -> LocalPlaylists.rename(v.urn, newTitle) },
+                onRename = if (editable == null) null else { newTitle -> LocalPlaylists.rename(v.urn, newTitle) },
                 onDelete = if (own == null) null else {
                     {
                         LocalPlaylists.delete(v.urn)
                         view = LibView.Root
                     }
                 },
-                privacy = own?.let { p -> p.isPrivate to { private: Boolean -> LocalPlaylists.setPrivate(v.urn, private) } },
+                privacy = editable?.let { p -> p.isPrivate to { private: Boolean -> LocalPlaylists.setPrivate(v.urn, private) } },
                 syncing = own?.syncing == true,
                 liveTracks = own?.tracks,
-                onRemoveTrack = if (own == null) null else { t -> LocalPlaylists.remove(v.urn, t.urn) },
-                onReorder = if (own == null) null else { order -> LocalPlaylists.reorder(v.urn, order) },
+                onRemoveTrack = if (editable == null) null else { t -> LocalPlaylists.remove(v.urn, t.urn) },
+                onReorder = if (editable == null) null else { order -> LocalPlaylists.reorder(v.urn, order) },
                 likedPlaylistUrn = if (v.owned) null else v.urn,
                 listKey = v.urn,
-                coverUrn = v.urn,
+                playlist = own?.asPlaylist() ?: Library.likedPlaylists.firstOrNull { it.urn == v.urn } ?: Playlist(urn = v.urn, title = v.title),
                 shuffleKey = v.urn,
                 removeDownloadsOf = v.urn,
             )
@@ -440,6 +433,10 @@ private fun LibRow(
                         modifier = Modifier.size(14.dp),
                     )
                 }
+                if (playlist != null && Prefs.playlistPinned(playlist.urn)) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(painterResource(R.drawable.ic_pin), stringResource(R.string.playlist_pinned), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                }
             }
             if (subtitle != null) {
                 Text(
@@ -480,7 +477,7 @@ private fun LibTracks(
     syncing: Boolean = false,
     liveTracks: List<Track>? = null,
     onRemoveTrack: ((Track) -> Unit)? = null,
-    coverUrn: String? = null,
+    playlist: Playlist? = null,
     onReorder: ((List<String>) -> Unit)? = null,
     shuffleKey: String? = null,
     removeDownloadsOf: String? = null,
@@ -491,6 +488,7 @@ private fun LibTracks(
     val sorting = rememberTrackSort(listKey ?: shuffleKey ?: title)
     var reordering by remember { mutableStateOf(false) }
     var reorderLikes by remember { mutableStateOf<List<Track>?>(null) }
+    val coverUrn = playlist?.takeIf { it.canEditCover() }?.urn
     val pickCover = coverUrn?.let { rememberCoverPicker(it) }
     var items by remember { mutableStateOf<List<Track>>(emptyList()) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -519,7 +517,7 @@ private fun LibTracks(
         if (Prefs.offline) return
         val (batch, more) = try {
             CatalogRead.observe({ if (gen == generation.get()) pending = true }) {
-                if (!likes && !history && coverUrn == null && sorting.order.active) collectTrackPages { loader(it, it == 0) } to false else loader(0, true)
+                if (!likes && !history && sorting.order.active) collectTrackPages { loader(it, it == 0) } to false else loader(0, true)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -560,9 +558,9 @@ private fun LibTracks(
         return acc.filter(visible)
     }
 
-    fun arranged(tracks: List<Track>): List<Track> = if (coverUrn != null) tracks else sorting.tracks(
+    fun arranged(tracks: List<Track>): List<Track> = sorting.tracks(
         if (likes && sorting.order.mode == TrackSort.ORIGINAL) Likes.ordered(tracks) else tracks,
-        newestFirst = true,
+        newestFirst = playlist == null,
     )
 
     fun load(p: Int) {
@@ -625,21 +623,7 @@ private fun LibTracks(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_arrow_back), iconLabel(R.drawable.ic_arrow_back))
-            }
-            Text(
-                title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+        val actions: @Composable () -> Unit = {
             if (onClear != null && items.isNotEmpty()) {
                 IconButton(onClick = { confirmClear = true }) {
                     Icon(
@@ -734,6 +718,10 @@ private fun LibTracks(
                         Icon(painterResource(R.drawable.ic_more_vert), iconLabel(R.drawable.ic_more_vert), modifier = Modifier.size(20.dp))
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (playlist != null) DropdownMenuItem(
+                            text = { Text(stringResource(R.string.cd_share)) },
+                            onClick = { menuOpen = false; shareText(context, playlist.shareContent(items)) },
+                        )
                         if (pickCover != null) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.cover_change)) },
@@ -879,6 +867,33 @@ private fun LibTracks(
             }
         }
 
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_arrow_back), iconLabel(R.drawable.ic_arrow_back))
+            }
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (playlist == null) actions()
+        }
+        if (playlist != null) {
+            val playable = arranged(items.filter(visible)).filter(Playback::playable)
+            Button(
+                onClick = { playable.firstOrNull()?.let { Playback.play(controller, playable, it, source = shuffleKey, more = { arranged(everything()) }) } },
+                enabled = playable.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            ) { Text(stringResource(R.string.play_all)) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { actions() }
+        }
+
         reorderLikes?.let { tracks ->
             ReorderDialog(tracks, onDismiss = { reorderLikes = null }) { order ->
                 Likes.reorder(order)
@@ -890,6 +905,7 @@ private fun LibTracks(
         if (reordering && onReorder != null) {
             ReorderDialog(liveTracks ?: items, onDismiss = { reordering = false }) { order ->
                 reordering = false
+                sorting.order = TrackOrder()
                 onReorder(order)
                 if (liveTracks == null) {
                     val byUrn = items.associateBy { it.urn }
@@ -996,8 +1012,9 @@ private fun LibTracks(
             }
         }
 
-        if (coverUrn == null) TrackSortBar(
+        TrackSortBar(
             sorting,
+            playlist = playlist != null,
             loading = loading,
             onReorder = if (likes && items.size > 1) suspend {
                 generation.incrementAndGet()

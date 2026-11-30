@@ -84,7 +84,7 @@ fun ReorderDialog(tracks: List<Track>, onDismiss: () -> Unit, onSave: (List<Stri
                             Column(Modifier.weight(1f)) {
                                 Text(t.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                                 Text(
-                                    t.user?.username ?: "",
+                                    t.displayArtist,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodySmall,

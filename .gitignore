@@ -21,3 +21,4 @@ docs/features
 *.hprof
 .gradle-cache/
 /tools/eq-verify/
+/vendor/discord-social-sdk/

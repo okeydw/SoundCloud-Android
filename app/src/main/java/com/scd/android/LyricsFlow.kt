@@ -2,8 +2,13 @@ package com.scd.android
 
 import kotlinx.coroutines.delay
 
+fun LyricsResponse.lines(): List<LyricLine> {
+    val enhanced = syncedWords?.let(::parseLrc)
+    return enhanced?.takeIf { lines -> lines.any { it.text.isNotBlank() } } ?: syncedLrc?.let(::parseLrc).orEmpty()
+}
+
 val LyricsResponse.hasText: Boolean
-    get() = !plainText.isNullOrBlank() || syncedLrc?.let { parseLrc(it).any { line -> line.text.isNotBlank() } } == true
+    get() = !plainText.isNullOrBlank() || lines().any { it.text.isNotBlank() }
 
 suspend fun awaitLyrics(
     fetch: suspend () -> LyricsResponse?,

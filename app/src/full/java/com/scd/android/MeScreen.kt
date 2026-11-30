@@ -132,12 +132,15 @@ fun MeScreen(offline: Boolean, onSignOut: () -> Unit, guest: Boolean) {
         Playback.playShuffled(controller, pool.filter(Playback::playable))
     }
 
+    val p = LocalGlass.current
+    val mine = if (guest) null else userAuraColors(Auras.mine)
+    val aura = remember(Library.soundprint, p.accent, mine) { mine ?: auraColors(Library.soundprint, p.accent) }
     val listState = MeMemory.scroll.getOrPut("${tab.name}:$guest") { androidx.compose.foundation.lazy.LazyListState() }
-    GlassList(state = listState) {
+    ProfileList(listState, aura, bottomPadding = 16.dp) {
         item(key = "hero", contentType = "hero") {
             Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp, bottom = 16.dp)) {
                 MeHero(
-                    guest = guest,
+                    guest = guest, aura = aura, customAura = mine != null,
                     onPlay = { playMix() },
                     onMenu = { if (guest) showMenu = true else nav.push(Screen.SettingsS) },
                 )
@@ -300,26 +303,23 @@ fun MeScreen(offline: Boolean, onSignOut: () -> Unit, guest: Boolean) {
 }
 
 @Composable
-private fun MeHero(guest: Boolean, onPlay: () -> Unit, onMenu: () -> Unit) {
+private fun MeHero(guest: Boolean, aura: List<Color>, customAura: Boolean, onPlay: () -> Unit, onMenu: () -> Unit) {
     val p = LocalGlass.current
     val nav = LocalNav.current
-    val mine = if (guest) null else userAuraColors(Auras.mine)
-    val aura = remember(Library.soundprint, p.accent, mine) { mine ?: auraColors(Library.soundprint, p.accent) }
     val playlists = LocalPlaylists.visible.size + Library.likedPlaylists.distinctBy { it.urn }.size
     var auraOpen by remember { mutableStateOf(false) }
     if (auraOpen) AuraPickerDialog(onDismiss = { auraOpen = false })
-    HeroPanel(glow = aura.first()) {
+    HeroPanel(glow = aura.first().copy(alpha = .55f), shadow = 0.dp) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.size(84.dp).then(if (!guest && !Prefs.offline) Modifier.pressable { auraOpen = true } else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (Prefs.star || mine != null) AuraRing(spinning = NowPlaying.isPlaying || mine != null, colors = if (mine != null) aura else listOf(p.accent) + aura, corner = 26.dp, modifier = Modifier.size(84.dp))
+                    if (Prefs.star || customAura) AuraRing(spinning = NowPlaying.isPlaying || customAura, colors = if (customAura) aura else listOf(p.accent) + aura, corner = 26.dp, modifier = Modifier.size(84.dp))
                     Box(
                         Modifier
                             .size(76.dp)
-                            .shadow(18.dp, RoundedCornerShape(22.dp), clip = false, ambientColor = p.accent, spotColor = p.accent)
                             .clip(RoundedCornerShape(22.dp))
                             .background(Brush.linearGradient(listOf(p.accent, aura.last()))),
                         contentAlignment = Alignment.Center,
@@ -340,7 +340,7 @@ private fun MeHero(guest: Boolean, onPlay: () -> Unit, onMenu: () -> Unit) {
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (Prefs.star && !guest) StarBadgeGlass()
+                        if (Prefs.star && !guest) StarBadge()
                         if (guest) GlassChip(stringResource(R.string.me_guest), icon = R.drawable.ic_no_wifi)
                     }
                     Spacer(Modifier.height(4.dp))
@@ -348,6 +348,7 @@ private fun MeHero(guest: Boolean, onPlay: () -> Unit, onMenu: () -> Unit) {
                         if (guest) stringResource(R.string.downloads) else Prefs.username ?: "SoundCloud",
                         GlassType.title,
                         listOf(p.text, p.text, aura.getOrElse(1) { p.accentHover }),
+                        modifier = if (guest) Modifier else Modifier.copyProfileLink(),
                         maxLines = 1,
                     )
                     Spacer(Modifier.height(4.dp))
@@ -404,7 +405,7 @@ private fun LazyListScope.playlistsTab(
         }
     }
     val albums = LocalPlaylists.visible.filter { it.savedAlbum }
-    val own = LocalPlaylists.visible.filterNot { it.savedAlbum }
+    val own = LocalPlaylists.visible.filterNot { it.savedAlbum }.sortedByDescending { Prefs.playlistPinned(it.asPlaylist().urn) }
     if (own.isNotEmpty()) {
         item(key = "pl:own:h") { MeSection(R.string.me_your_playlists) }
         items(own, key = { "own:" + it.id }, contentType = { "playlist" }) { pl ->
@@ -424,13 +425,13 @@ private fun LazyListScope.playlistsTab(
     val liked = remote.filterNot { it.isAlbum }
     if (albums.isNotEmpty() || remoteAlbums.isNotEmpty()) {
         item(key = "pl:albums:h") { MeSection(R.string.search_albums) }
-        items(albums.map { it.asPlaylist() } + remoteAlbums, key = { "album:" + it.urn }, contentType = { "playlist" }) { pl ->
+        items((albums.map { it.asPlaylist() } + remoteAlbums).sortedByDescending { Prefs.playlistPinned(it.urn) }, key = { "album:" + it.urn }, contentType = { "playlist" }) { pl ->
             PlaylistRowGlass(playlist = pl, title = pl.title, subtitle = stringResource(R.string.tracks_count, pl.track_count), onClick = { onOpen(pl) })
         }
     }
     if (liked.isNotEmpty()) {
         item(key = "pl:liked:h") { MeSection(R.string.liked_playlists) }
-        items(liked, key = { "liked:" + it.urn }, contentType = { "playlist" }) { pl ->
+        items(liked.sortedByDescending { Prefs.playlistPinned(it.urn) }, key = { "liked:" + it.urn }, contentType = { "playlist" }) { pl ->
             PlaylistRowGlass(
                 playlist = pl,
                 title = pl.title,

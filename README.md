@@ -44,6 +44,76 @@
 </a>
 </p>
 
+![Обзор приложения · SoundCloud Android](docs/screenshots/soundcloud-android-overview.webp)
+
+## Клипы в иммерсивном плеере
+
+Включи клипы, и видео займёт место обложки или станет фоном плеера.
+
+![Клипы в иммерсивном плеере](docs/screenshots/full/immersive-video-player.gif)
+
+## Ещё экраны
+
+<table>
+<tr>
+<td width="50%"><a href="docs/screenshots/full/live-wave-player.jpg"><img src="docs/screenshots/overview/wave.webp" width="100%" alt="Волна в эфире" /></a><br><strong>Волна в эфире</strong></td>
+<td width="50%"><a href="docs/screenshots/full/music-discovery.jpg"><img src="docs/screenshots/overview/discovery.webp" width="100%" alt="Поиск по жанрам и артистам" /></a><br><strong>Поиск по жанрам и артистам</strong></td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/screenshots/full/profile-playlists.jpg"><img src="docs/screenshots/overview/library.webp" width="100%" alt="Плейлисты и мини-плеер" /></a><br><strong>Плейлисты и мини-плеер</strong></td>
+<td width="50%"><a href="docs/screenshots/full/listening-statistics.jpg"><img src="docs/screenshots/overview/stats.webp" width="100%" alt="Статистика прослушивания" /></a><br><strong>Статистика прослушивания</strong></td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/screenshots/full/appearance-settings.jpg"><img src="docs/screenshots/overview/appearance.webp" width="100%" alt="Оформление" /></a><br><strong>Оформление</strong></td>
+<td width="50%"><a href="docs/screenshots/full/equalizer.png"><img src="docs/screenshots/overview/equalizer.webp" width="100%" alt="Эквалайзер" /></a><br><strong>Эквалайзер</strong></td>
+</tr>
+</table>
+
+### Full / Lite
+
+![SoundCloud Full / SoundCloud Lite](docs/screenshots/overview/full-and-lite.webp)
+
+> Цвет фона, акцента, текста можно менять по RGB палитре. Также добавление фоновой картинок и эффектов
+
+<details>
+<summary>SoundCloud Full</summary>
+
+<p align="center">
+<a href="docs/screenshots/full/personal-wave.jpg"><img src="docs/screenshots/full/personal-wave.jpg" width="31%" alt="Волна" /></a>
+<a href="docs/screenshots/full/now-playing.jpg"><img src="docs/screenshots/full/now-playing.jpg" width="31%" alt="Плеер" /></a>
+<a href="docs/screenshots/full/profile-playlists.jpg"><img src="docs/screenshots/full/profile-playlists.jpg" width="31%" alt="Плейлисты" /></a>
+</p>
+<p align="center">
+<a href="docs/screenshots/full/music-discovery.jpg"><img src="docs/screenshots/full/music-discovery.jpg" width="31%" alt="Поиск по жанрам" /></a>
+<a href="docs/screenshots/full/track-search-results.jpg"><img src="docs/screenshots/full/track-search-results.jpg" width="31%" alt="Результаты поиска" /></a>
+<a href="docs/screenshots/full/live-wave-player.jpg"><img src="docs/screenshots/full/live-wave-player.jpg" width="31%" alt="Волна в эфире" /></a>
+</p>
+<p align="center">
+<a href="docs/screenshots/full/listening-statistics.jpg"><img src="docs/screenshots/full/listening-statistics.jpg" width="31%" alt="Статистика" /></a>
+<a href="docs/screenshots/full/appearance-settings.jpg"><img src="docs/screenshots/full/appearance-settings.jpg" width="31%" alt="Оформление" /></a>
+<a href="docs/screenshots/full/equalizer.png"><img src="docs/screenshots/full/equalizer.png" width="31%" alt="Эквалайзер" /></a>
+</p>
+
+</details>
+
+<details>
+<summary>Скриншоты Lite</summary>
+
+<p align="center">
+<img src="docs/screenshots/wave.png" width="24%" />
+<img src="docs/screenshots/player.png" width="24%" />
+<img src="docs/screenshots/player_immersive.png" width="24%" />
+<img src="docs/screenshots/search.png" width="24%" />
+</p>
+<p align="center">
+<img src="docs/screenshots/suggestions.png" width="24%" />
+<img src="docs/screenshots/library.png" width="24%" />
+<img src="docs/screenshots/history.png" width="24%" />
+<img src="docs/screenshots/settings.png" width="24%" />
+</p>
+
+</details>
+
 ---
 
 ## Что это?
@@ -84,42 +154,6 @@
 1. **QR с десктопа (рекомендовано).** В [SoundCloud-Desktop](https://github.com/zxcloli666/SoundCloud-Desktop) открой Настройки -> Аккаунт -> Передать сессию на другое устройство, После чего сканируем QR-код.
 2. **QR с телефона.** На экране входа нажми "Показать QR для входа" и отсканируй его там, где ты уже вошёл.
 3. **Через браузер.** Кнопка "Войти через браузер" открывает обычный вход SoundCloud. Такая сессия может слетать, если потом войти где-то ещё.
-
----
-
-## Скриншоты
-
-> Цвет фона, акцента, текста можно менять по RGB палитре. Также добавление фоновой картинок и эффектов
-
-### SoundCloud (Full)
-
-<p align="center">
-<img src="docs/screenshots/full/wave.png" width="24%" />
-<img src="docs/screenshots/full/player.png" width="24%" />
-<img src="docs/screenshots/full/equalizer.png" width="24%" />
-<img src="docs/screenshots/full/search.png" width="24%" />
-</p>
-<p align="center">
-<img src="docs/screenshots/full/suggestions.png" width="24%" />
-<img src="docs/screenshots/full/library.png" width="24%" />
-<img src="docs/screenshots/full/playlists.png" width="24%" />
-<img src="docs/screenshots/full/settings.png" width="24%" />
-</p>
-
-### SoundCloud Lite
-
-<p align="center">
-<img src="docs/screenshots/wave.png" width="24%" />
-<img src="docs/screenshots/player.png" width="24%" />
-<img src="docs/screenshots/player_immersive.png" width="24%" />
-<img src="docs/screenshots/search.png" width="24%" />
-</p>
-<p align="center">
-<img src="docs/screenshots/suggestions.png" width="24%" />
-<img src="docs/screenshots/library.png" width="24%" />
-<img src="docs/screenshots/history.png" width="24%" />
-<img src="docs/screenshots/settings.png" width="24%" />
-</p>
 
 ---
 
@@ -207,6 +241,10 @@
 | `app/src/full` | Glass-интерфейс Full |
 
 **Релиз:** тег `vX.Y.Z` (должен совпадать с `versionName`) собирает и подписывает обе версии одним ключом и публикует их с описанием из `CHANGELOG.md`.
+
+При первом включении «Настройки → Аккаунт → Discord Rich Presence» Full и Lite скачивают модуль для своей архитектуры из [публичного пакета GitHub](https://github.com/okeydw/SoundCloud-Android/pkgs/container/soundcloud-android-discord). Процент загрузки виден на этом экране. Вход в GitHub не требуется.
+
+Готовый архив лежит в `distribution/SoundCloud-Discord.zip`. Если меняется SDK или его адаптер, запусти `python tools/build_discord_module.py` с установленными JDK, Android SDK и NDK 30.0.15729638. Скрипт читает SDK из `vendor/discord-social-sdk` и обновляет архив вместе с контрольными суммами в `app/src/main/assets/discord-presence.json`.
 
 **Бэкенд:**
 

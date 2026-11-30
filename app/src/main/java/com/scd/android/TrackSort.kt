@@ -5,21 +5,38 @@ enum class TrackSort { ORIGINAL, RECENT, RELEASED, PLAYS, LIKES, REPOSTS, TITLE,
 data class TrackOrder(val mode: TrackSort = TrackSort.ORIGINAL, val reversed: Boolean = false) {
     val active: Boolean get() = mode != TrackSort.ORIGINAL || reversed
 
-    fun tracks(tracks: List<Track>, newestFirst: Boolean = false): List<Track> = arrange(
-        tracks, newestFirst,
-        title = { it.title },
-        artist = { it.artistLinks().joinToString(", ") { artist -> artist.name } },
-        metric = {
-            when (mode) {
-                TrackSort.RELEASED -> releaseDay(it.enrichment?.release_date) ?: releaseDay(it.release_date) ?: releaseDay(it.created_at)
-                TrackSort.PLAYS -> it.playback_count
-                TrackSort.LIKES -> it.favoritings_count ?: it.likes_count
-                TrackSort.REPOSTS -> it.reposts_count
-                TrackSort.DURATION -> it.displayDuration.takeIf { ms -> ms > 0L }
-                else -> null
+    fun tracks(
+        tracks: List<Track>,
+        newestFirst: Boolean = false,
+        isSuperliked: (String) -> Boolean = Likes::isSuperliked,
+        isLiked: (String) -> Boolean = Likes::isLiked,
+    ): List<Track> {
+        if (mode == TrackSort.LIKES) {
+            val source = if (reversed) tracks.asReversed() else tracks
+            val groups = source.groupBy {
+                when {
+                    isSuperliked(it.urn) -> 0
+                    isLiked(it.urn) -> 1
+                    else -> 2
+                }
             }
-        },
-    )
+            return groups[0].orEmpty() + groups[1].orEmpty() + groups[2].orEmpty()
+        }
+        return arrange(
+            tracks, newestFirst,
+            title = { it.displayTitle },
+            artist = { it.displayArtist },
+            metric = {
+                when (mode) {
+                    TrackSort.RELEASED -> releaseDay(it.enrichment?.release_date) ?: releaseDay(it.release_date) ?: releaseDay(it.created_at)
+                    TrackSort.PLAYS -> it.playback_count
+                    TrackSort.REPOSTS -> it.reposts_count
+                    TrackSort.DURATION -> it.displayDuration.takeIf { ms -> ms > 0L }
+                    else -> null
+                }
+            },
+        )
+    }
 
     fun <T> arrange(
         items: List<T>,

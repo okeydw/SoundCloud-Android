@@ -34,10 +34,10 @@ class TrackSortTest {
         assertEquals(listOf("preview", "short", "unknown"), ids(TrackOrder(TrackSort.DURATION, reversed = true).tracks(source)))
     }
 
-    @Test fun countersUseDescendingOrderAliasesAndStableUnknownTails() {
-        val source = listOf(Track(urn = "missing"), Track(urn = "zero", likes_count = 0), Track(urn = "popular", favoritings_count = 12), Track(urn = "same", likes_count = 12))
-        assertEquals(listOf("popular", "same", "zero", "missing"), ids(TrackOrder(TrackSort.LIKES).tracks(source)))
-        assertEquals(listOf("zero", "popular", "same", "missing"), ids(TrackOrder(TrackSort.LIKES, reversed = true).tracks(source)))
+    @Test fun playCountsUseDescendingOrderAndStableUnknownTails() {
+        val source = listOf(Track(urn = "missing"), Track(urn = "zero", playback_count = 0), Track(urn = "popular", playback_count = 12), Track(urn = "same", playback_count = 12))
+        assertEquals(listOf("popular", "same", "zero", "missing"), ids(TrackOrder(TrackSort.PLAYS).tracks(source)))
+        assertEquals(listOf("zero", "popular", "same", "missing"), ids(TrackOrder(TrackSort.PLAYS, reversed = true).tracks(source)))
     }
 
     @Test fun releaseDatesDecodeAndPreferEnrichmentWithSafeFallbacks() {

@@ -10,6 +10,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
+import kotlinx.coroutines.ensureActive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -41,6 +42,9 @@ data class YtAudio(
 ) {
     val ext: String get() = if (mime.contains("webm")) "webm" else "m4a"
 }
+
+data class YtPicture(val url: String, val mime: String, val width: Int, val height: Int, val fps: Int,
+                     val bitrate: Int, val length: Long, val userAgent: String)
 
 data class YtAccount(val name: String, val avatar: String?)
 
@@ -242,23 +246,88 @@ class YouTubeClient(
 
     private fun thumbFor(id: String) = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
 
+    private fun playerResponse(c: Client, id: String) =
+        call(
+            c, "player",
+            buildJsonObject {
+                put("videoId", id)
+                put("contentCheckOk", true)
+                put("racyCheckOk", true)
+                putJsonObject("playbackContext") {
+                    putJsonObject("contentPlaybackContext") { put("html5Preference", "HTML5_PREF_WANTS") }
+                }
+            },
+        )
+
+    fun pictureFormats(id: String): List<YtPicture> {
+        require(Regex("[A-Za-z0-9_-]{11}").matches(id))
+        val first = collectPictures(id)
+        if (first.isNotEmpty()) return first
+        ensureVisitor()
+        return collectPictures(id, requireResponse = true)
+    }
+
+    private fun collectPictures(id: String, requireResponse: Boolean = false): List<YtPicture> {
+        val pictures = mutableListOf<YtPicture>()
+        var answered = false
+        for (client in clients) {
+            val res = try { playerResponse(client, id) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { continue }
+            if (str(res, "playabilityStatus", "status") != "OK") continue
+            answered = true
+            val formats = (el(res, "streamingData", "adaptiveFormats") as? JsonArray).orEmpty() +
+                (el(res, "streamingData", "formats") as? JsonArray).orEmpty()
+            for (format in formats) {
+                val mime = str(format, "mimeType") ?: continue
+                if (!mime.startsWith("video/")) continue
+                val url = str(format, "url") ?: continue
+                val host = url.removePrefix("https://").substringBefore('/')
+                if (!url.startsWith("https://") || !host.matches(Regex("[A-Za-z0-9.-]+")) ||
+                    !(host == "googlevideo.com" || host.endsWith(".googlevideo.com"))) continue
+                pictures += YtPicture(url, mime, str(format, "width")?.toIntOrNull() ?: 0,
+                    str(format, "height")?.toIntOrNull() ?: 0, str(format, "fps")?.toIntOrNull() ?: 0,
+                    str(format, "bitrate")?.toIntOrNull() ?: 0, str(format, "contentLength")?.toLongOrNull() ?: 0,
+                    client.userAgent)
+            }
+        }
+        check(answered || !requireResponse) { "Video formats unavailable" }
+        return pictures.distinctBy { it.url }.sortedWith(compareByDescending<YtPicture> { it.width.toLong() * it.height }
+            .thenByDescending { it.fps }.thenByDescending { it.bitrate })
+    }
+
+    suspend fun captions(id: String): LyricsResponse? {
+        if (!Regex("[A-Za-z0-9_-]{11}").matches(id)) return null
+        for (client in (listOf(web) + clients).distinct()) {
+            val response = try { playerResponse(client, id) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { continue }
+            val tracks = el(response, "captions", "playerCaptionsTracklistRenderer", "captionTracks") as? JsonArray ?: continue
+            val ordered = tracks.sortedWith(compareBy({ str(it, "kind") == "asr" }, { str(it, "languageCode") != Prefs.language }))
+            for (track in ordered) {
+                val url = str(track, "baseUrl") ?: continue
+                if (!Regex("""https://(?:www[.])?youtube[.]com/api/timedtext[?][^\s#]+""").matches(url)) continue
+                val requestUrl = url + "&fmt=json3"
+                val body = try {
+                    val request = Request.Builder().url(requestUrl).header("User-Agent", client.userAgent).build()
+                    http.newCall(request).execute().use { result ->
+                        val stream = result.body?.source()
+                        if (!result.isSuccessful || stream == null || stream.request(2_000_001L)) null else stream.readUtf8()
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+                if (body != null) youtubeCaptionText(body, str(track, "languageCode").orEmpty())?.let { return it }
+            }
+        }
+        return null
+    }
+
     fun video(id: String): Pair<YtVideo, List<YtAudio>> {
         var lastReason = "no client answered"
         for (attempt in 0..1) {
             if (attempt == 1) ensureVisitor()
             for (c in clients) {
                 val res = runCatching {
-                    call(
-                        c, "player",
-                        buildJsonObject {
-                            put("videoId", id)
-                            put("contentCheckOk", true)
-                            put("racyCheckOk", true)
-                            putJsonObject("playbackContext") {
-                                putJsonObject("contentPlaybackContext") { put("html5Preference", "HTML5_PREF_WANTS") }
-                            }
-                        },
-                    )
+                    playerResponse(c, id)
                 }.getOrElse {
                     lastReason = it.message ?: it.javaClass.simpleName
                     log("player ${c.key}: $lastReason")
@@ -390,6 +459,56 @@ class YouTubeClient(
         return YtPlaylist(id, title ?: "YouTube", out.values.take(limit))
     }
 
+    suspend fun downloadPicture(p: YtPicture, tmp: File): Boolean {
+        if (p.length > 0) {
+            val ok = try { writePicture(p, tmp, ranged = true) } catch (_: java.io.IOException) { false }
+            if (ok) return true
+        }
+        return writePicture(p, tmp, ranged = false)
+    }
+
+    private suspend fun writePicture(p: YtPicture, tmp: File, ranged: Boolean): Boolean {
+        val chunk = 2L * 1024 * 1024
+        if (ranged && p.length > chunk) {
+            val url = p.url + (if ('?' in p.url) "&" else "?") + "range=" + (p.length - 1024) + "-" + (p.length - 1)
+            val req = okhttp3.Request.Builder().url(url).header("User-Agent", p.userAgent).build()
+            http.newCall(req).execute().use { response ->
+                if (!response.isSuccessful || response.peekBody(1025).contentLength() != 1024L) return false
+            }
+        }
+        tmp.outputStream().use { out ->
+            var done = 0L
+            do {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val count = if (ranged) minOf(chunk, p.length - done) else p.length.takeIf { it > 0 } ?: -1L
+                val url = if (ranged) p.url + (if ('?' in p.url) "&" else "?") + "range=$done-" + (done + count - 1) else p.url
+                val req = okhttp3.Request.Builder().url(url).header("User-Agent", p.userAgent).build()
+                val bytes = http.newCall(req).execute().use { response ->
+                    if (!response.isSuccessful || response.header("Content-Type").orEmpty().startsWith("text/")) return false
+                    val body = response.body ?: return false
+                    if (count > 0 && body.contentLength() >= 0 && body.contentLength() != count) return false
+                    body.byteStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        var received = 0L
+                        while (true) {
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            received += n
+                            if (count > 0 && received > count) return false
+                            out.write(buffer, 0, n)
+                        }
+                        received
+                    }
+                }
+                if (bytes <= 0 || count > 0 && bytes != count) return false
+                done += bytes
+            } while (p.length > 0 && done < p.length)
+            out.fd.sync()
+        }
+        return true
+    }
+
     fun download(audio: YtAudio, target: File, onProgress: (Long, Long) -> Unit = { _, _ -> }): Boolean {
         val chunk = 2L * 1024 * 1024
         val total = audio.contentLength
@@ -446,3 +565,5 @@ class YouTubeClient(
         }
     }
 }
+
+internal suspend fun fetchYoutubeCaptions(id: String) = YouTubeImport.client.captions(id)

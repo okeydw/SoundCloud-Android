@@ -44,6 +44,76 @@
 </a>
 </p>
 
+![应用概览 · SoundCloud Android](../screenshots/overview/poster-zh.webp)
+
+## 沉浸式播放器中的 MV
+
+开启视频，用 MV 替换封面，或让它在播放器背景中播放。
+
+![沉浸式播放器中的 MV](../screenshots/full/immersive-video-player.gif)
+
+## 更多界面
+
+<table>
+<tr>
+<td width="50%"><a href="../screenshots/full/live-wave-player.jpg"><img src="../screenshots/overview/wave.webp" width="100%" alt="实时电波" /></a><br><strong>实时电波</strong></td>
+<td width="50%"><a href="../screenshots/full/music-discovery.jpg"><img src="../screenshots/overview/discovery.webp" width="100%" alt="浏览与搜索" /></a><br><strong>浏览与搜索</strong></td>
+</tr>
+<tr>
+<td width="50%"><a href="../screenshots/full/profile-playlists.jpg"><img src="../screenshots/overview/library.webp" width="100%" alt="歌单和迷你播放器" /></a><br><strong>歌单和迷你播放器</strong></td>
+<td width="50%"><a href="../screenshots/full/listening-statistics.jpg"><img src="../screenshots/overview/stats.webp" width="100%" alt="收听统计" /></a><br><strong>收听统计</strong></td>
+</tr>
+<tr>
+<td width="50%"><a href="../screenshots/full/appearance-settings.jpg"><img src="../screenshots/overview/appearance.webp" width="100%" alt="外观" /></a><br><strong>外观</strong></td>
+<td width="50%"><a href="../screenshots/full/equalizer.png"><img src="../screenshots/overview/equalizer.webp" width="100%" alt="均衡器" /></a><br><strong>均衡器</strong></td>
+</tr>
+</table>
+
+### Full / Lite
+
+![SoundCloud Full / SoundCloud Lite](../screenshots/overview/full-and-lite.webp)
+
+> 背景色、强调色和文字颜色可通过 RGB 调色板修改，还可以添加背景图片和效果。
+
+<details>
+<summary>SoundCloud Full</summary>
+
+<p align="center">
+<a href="../screenshots/full/personal-wave.jpg"><img src="../screenshots/full/personal-wave.jpg" width="31%" alt="电波" /></a>
+<a href="../screenshots/full/now-playing.jpg"><img src="../screenshots/full/now-playing.jpg" width="31%" alt="播放器" /></a>
+<a href="../screenshots/full/profile-playlists.jpg"><img src="../screenshots/full/profile-playlists.jpg" width="31%" alt="歌单" /></a>
+</p>
+<p align="center">
+<a href="../screenshots/full/music-discovery.jpg"><img src="../screenshots/full/music-discovery.jpg" width="31%" alt="浏览流派" /></a>
+<a href="../screenshots/full/track-search-results.jpg"><img src="../screenshots/full/track-search-results.jpg" width="31%" alt="搜索结果" /></a>
+<a href="../screenshots/full/live-wave-player.jpg"><img src="../screenshots/full/live-wave-player.jpg" width="31%" alt="实时电波" /></a>
+</p>
+<p align="center">
+<a href="../screenshots/full/listening-statistics.jpg"><img src="../screenshots/full/listening-statistics.jpg" width="31%" alt="收听统计" /></a>
+<a href="../screenshots/full/appearance-settings.jpg"><img src="../screenshots/full/appearance-settings.jpg" width="31%" alt="外观" /></a>
+<a href="../screenshots/full/equalizer.png"><img src="../screenshots/full/equalizer.png" width="31%" alt="均衡器" /></a>
+</p>
+
+</details>
+
+<details>
+<summary>Lite 截图</summary>
+
+<p align="center">
+<img src="../screenshots/wave.png" width="24%" />
+<img src="../screenshots/player.png" width="24%" />
+<img src="../screenshots/player_immersive.png" width="24%" />
+<img src="../screenshots/search.png" width="24%" />
+</p>
+<p align="center">
+<img src="../screenshots/suggestions.png" width="24%" />
+<img src="../screenshots/library.png" width="24%" />
+<img src="../screenshots/history.png" width="24%" />
+<img src="../screenshots/settings.png" width="24%" />
+</p>
+
+</details>
+
 ---
 
 ## 这是什么？
@@ -84,42 +154,6 @@
 1. **桌面版二维码（推荐）。** 在 [SoundCloud-Desktop](https://github.com/zxcloli666/SoundCloud-Desktop) 中打开 设置 -> 账号 -> 将会话转移到其他设备，然后扫描二维码。
 2. **手机二维码。** 在登录界面点击"显示登录二维码"，在已登录的设备上扫描。
 3. **通过浏览器。** "通过浏览器登录"按钮会打开普通的 SoundCloud 登录页。之后如果在别处登录，此会话可能会失效。
-
----
-
-## 截图
-
-> 背景色、强调色和文字颜色可通过 RGB 调色板修改，还可以添加背景图片和效果。
-
-### SoundCloud (Full)
-
-<p align="center">
-<img src="../screenshots/full/wave.png" width="24%" />
-<img src="../screenshots/full/player.png" width="24%" />
-<img src="../screenshots/full/equalizer.png" width="24%" />
-<img src="../screenshots/full/search.png" width="24%" />
-</p>
-<p align="center">
-<img src="../screenshots/full/suggestions.png" width="24%" />
-<img src="../screenshots/full/library.png" width="24%" />
-<img src="../screenshots/full/playlists.png" width="24%" />
-<img src="../screenshots/full/settings.png" width="24%" />
-</p>
-
-### SoundCloud Lite
-
-<p align="center">
-<img src="../screenshots/wave.png" width="24%" />
-<img src="../screenshots/player.png" width="24%" />
-<img src="../screenshots/player_immersive.png" width="24%" />
-<img src="../screenshots/search.png" width="24%" />
-</p>
-<p align="center">
-<img src="../screenshots/suggestions.png" width="24%" />
-<img src="../screenshots/library.png" width="24%" />
-<img src="../screenshots/history.png" width="24%" />
-<img src="../screenshots/settings.png" width="24%" />
-</p>
 
 ---
 

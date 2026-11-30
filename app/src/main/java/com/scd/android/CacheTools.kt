@@ -12,7 +12,7 @@ object CacheTools {
         return dir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
     }
 
-    private val dirs = listOf("media2", "media", "http", "goplus", "images")
+    private val dirs = listOf("media2", "media", "http", "goplus", "images", "track-visuals")
 
     fun sizeBytes(context: Context): Long {
         val root = context.applicationContext.cacheDir

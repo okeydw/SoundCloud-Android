@@ -52,6 +52,9 @@ object Downloads {
                             val base = baseName(urn)
                             if (audioExts.any { it != source.extension && File(target, "$base.$it").exists() }) return@tryMove false
                             val copy = AudioFileTransfer.copyVerified(source, target)
+                            val video = YouTubePictures.file(source)
+                            if (video.isFile) AudioFileTransfer.copyVerified(video, target)
+                            OfflineCoverVideos.copyTo(source, target)
                             if (!volumes.commitMove(urn, source, target)) return@tryMove false
                             withContext(Dispatchers.Main) { onFileMoved?.invoke(urn, source, copy) }
                             volumes.cleanup(urn, verify = false)
@@ -359,11 +362,33 @@ object Downloads {
         label
     }
 
+    internal fun visualCacheAudio(urn: String): File = File(File(appContext.cacheDir, "track-visuals"), baseName(urn) + ".audio")
+
+    private fun cachedCover(urn: String) = visualCacheAudio(urn).let { File(it.parentFile, it.nameWithoutExtension + ".jpg") }
+
+    internal suspend fun storeVisualArtwork(track: Track, pinned: Boolean): Boolean {
+        if (pinned) {
+            val target = artFor(track.urn)
+            if (target.isFile) return true
+            val cached = cachedCover(track.urn)
+            if (cached.isFile) return artworkLocks[track.urn.hashCode().ushr(1) % artworkLocks.size].withLock {
+                AudioFileTransfer.copyVerified(cached, target.parentFile!!)
+                true
+            }
+            return saveTrackCover(track)
+        }
+        val target = cachedCover(track.urn)
+        if (artPathOrNull(track.urn) != null) return true
+        target.parentFile?.mkdirs()
+        val enriched = if (track.artwork_url.isNullOrBlank() && isScUrn(track.urn)) Api.trackByUrn(track.urn) else track
+        return artworkLocks[track.urn.hashCode().ushr(1) % artworkLocks.size].withLock { writeCover(enriched, target) }
+    }
+
     fun artFor(urn: String): File =
         File(dir, urn.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".jpg")
 
     fun artPathOrNull(urn: String): String? =
-        artFor(urn).takeIf { it.exists() && it.length() > 0 }?.absolutePath
+        listOf(artFor(urn), cachedCover(urn)).firstOrNull { it.isFile && it.length() > 0 }?.absolutePath
 
     private fun truncated(file: File, expectedMs: Long, urn: String, goPlus: Boolean): Boolean {
         val info = AudioProbe.inspect(file)
@@ -528,20 +553,40 @@ object Downloads {
         }
     }
 
+    suspend fun saveTrackCover(track: Track): Boolean = withContext(Dispatchers.IO) {
+        if (artPathOrNull(track.urn) != null) return@withContext true
+        val source = if (track.artwork_url.isNullOrBlank() && isScUrn(track.urn)) {
+            try { Api.trackByUrn(track.urn) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { track }
+        } else track
+        downloadArt(source)
+    }
+
+    private val artworkLocks = Array(16) { Mutex() }
+
     private suspend fun downloadArt(track: Track): Boolean = withContext(Dispatchers.IO) {
-        val target = artFor(track.urn)
-        if (target.exists() && target.length() > 0) return@withContext true
-        val raw = Api.artworkUrl(track.artwork_url, "t500x500")
-            ?: Api.artworkUrl(track.user?.avatar_url, "t500x500")
-            ?: return@withContext false
+        artworkLocks[track.urn.hashCode().ushr(1) % artworkLocks.size].withLock { writeCover(track) }
+    }
+
+    private fun writeCover(track: Track, target: File = artFor(track.urn)): Boolean {
+        val epoch = MediaCache.visualEpoch
+        if (target.exists() && target.length() > 0) return true
+        val cached = cachedCover(track.urn)
+        if (target != cached && cached.isFile && cached.length() > 0) {
+            AudioFileTransfer.copyVerified(cached, target.parentFile!!)
+            return true
+        }
         val requests = buildList {
-            if (raw.contains("sndcdn.com")) {
-                val (name, value) = Api.imageProxyTarget(raw)
-                Endpoints.imageHosts.forEach { host ->
-                    add(Request.Builder().url("$host/?t=${android.net.Uri.encode(value)}").header(name, value).build())
+            for (raw in VideoCovers.thumbnails(track)) {
+                if (raw.contains("sndcdn.com")) {
+                    val (name, value) = Api.imageProxyTarget(raw)
+                    Endpoints.imageHosts.forEach { host ->
+                        add(Request.Builder().url("$host/?t=${android.net.Uri.encode(value)}").header(name, value).build())
+                    }
                 }
+                add(Request.Builder().url(raw).build())
             }
-            add(Request.Builder().url(raw).build())
         }
         val tmp = File(target.path + ".part")
         for (req in requests) {
@@ -555,10 +600,11 @@ object Downloads {
                     bounds.outWidth > 0
                 }
             }.getOrDefault(false)
-            if (ok && tmp.renameTo(target)) return@withContext true
+            if (target == cachedCover(track.urn) && epoch != MediaCache.visualEpoch) { tmp.delete(); return false }
+            if (ok && tmp.renameTo(target)) return true
             tmp.delete()
         }
-        false
+        return false
     }
 
     suspend fun backfillArt() {
@@ -615,6 +661,8 @@ object Downloads {
                 saveIndex()
             }
             downloaded = downloaded + track.urn
+            if (YouTubeImport.isYouTube(track.urn)) YoutubeCaptions.afterDownload(track.urn.removePrefix(YouTubeImport.PREFIX))
+            TrackVisuals.afterAudio(track)
             WaveCache.prefetch(track.urn, track.waveform_url)
             finishedListeners.remove(track.urn)?.let { cb -> runCatching { cb(target) } }
             true
@@ -742,6 +790,8 @@ object Downloads {
                 saveIndex()
             }
             downloaded = downloaded + track.urn
+            if (YouTubeImport.isYouTube(track.urn)) YoutubeCaptions.afterDownload(track.urn.removePrefix(YouTubeImport.PREFIX))
+            TrackVisuals.afterAudio(track)
             WaveCache.prefetch(track.urn, track.waveform_url)
             finishedListeners.remove(track.urn)?.let { cb -> runCatching { cb(target) } }
             true
@@ -910,11 +960,12 @@ object Downloads {
                 }
             }
             val base = baseName(urn)
-            val files = audioExts.map { File(directory, "$base.$it") }
+            val files = (audioExts + "video").map { File(directory, "$base.$it") }
             if (files.any { it.exists() && !it.delete() }) return@use
+            if (!OfflineCoverVideos.remove(File(directory, "$base.audio"))) return@use
             removed += urn
             volumes.forget(urn)
-            artFor(urn).delete()
+            if (!Likes.isLiked(urn)) artFor(urn).delete()
         }
         withContext(Dispatchers.Main) { removed.forEach { qualityLabels.remove(it) } }
         runCatching { qualityPrefs().edit().apply { removed.forEach { remove(it) } }.apply() }

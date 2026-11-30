@@ -3,6 +3,9 @@ package com.scd.android
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.*
@@ -57,7 +60,7 @@ class TrackSwipeFade(private val scope: CoroutineScope) {
         }
     }
 
-    fun finish(controller: MediaController?, slide: Boolean = false) {
+    fun finish(controller: MediaController?) {
         if (Together.isGuest) { reset(); return }
         if (settling) return
         val snapshot = window ?: return
@@ -78,9 +81,7 @@ class TrackSwipeFade(private val scope: CoroutineScope) {
         settling = true
         animation?.cancel()
         animation = scope.launch {
-            if (slide) {
-                animate(distance, sign(distance) * travel, animationSpec = tween(240, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) { value, _ -> distance = value }
-            }
+            animate(distance, sign(distance) * travel, animationSpec = tween(240, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) { value, _ -> distance = value }
             if (!stillValid()) {
                 reset()
                 return@launch
@@ -158,3 +159,85 @@ fun FadingTrack(
 
 private fun currentTrackMetadata(state: TrackSwipeFade, current: MediaMetadata?): MediaMetadata =
     state.window?.current ?: current ?: NowPlaying.metadata ?: MediaMetadata.EMPTY
+
+internal enum class CoverContent {
+    Loading, Frame, Artwork;
+
+    val showPoster: Boolean get() = this != Frame
+}
+
+private data class CoverPage(val urn: String, val metadata: MediaMetadata)
+
+@Composable
+internal fun TrackCoverPager(
+    swipe: TrackSwipeFade,
+    preview: QueuePreview,
+    modifier: Modifier,
+    currentTrack: Track? = null,
+    corner: Dp = 0.dp,
+    tilt: Boolean = false,
+    fade: Boolean = false,
+    zoom: Int? = null,
+    playVideo: Boolean = true,
+    artwork: @Composable (MediaMetadata) -> Unit,
+) {
+    val queue = swipe.window ?: preview
+    val current = CoverPage(queue.currentId ?: NowPlaying.urn.orEmpty(), currentTrackMetadata(swipe, queue.current))
+    val forward = swipe.distance <= 0f
+    val neighborId = if (forward) queue.nextId else queue.previousId
+    val neighborMetadata = if (forward) queue.next else queue.previous
+    val video = Prefs.videoArtwork && playVideo
+    val dragging = swipe.distance != 0f
+    val neighbor = if (neighborId != null && neighborId != current.urn && neighborMetadata != null &&
+        (dragging || video && NowPlaying.isPlaying)) CoverPage(neighborId, neighborMetadata) else null
+    val states = remember { mutableStateMapOf<String, CoverContent>() }
+    fun content(page: CoverPage) = if (video) states[page.urn] ?: CoverContent.Loading else CoverContent.Artwork
+    val fraction = if (neighbor == null) 0f else swipe.fraction
+    val pages = listOfNotNull(current, neighbor)
+    val direction = sign(swipe.distance)
+    Box(modifier.clipToBounds()) {
+        for (page in pages) key(page.urn) {
+            val isNeighbor = page.urn == neighbor?.urn
+            val offset = when {
+                isNeighbor -> direction * (fraction - 1f)
+                page == current -> direction * fraction
+                else -> 0f
+            }
+            Box(Modifier.matchParentSize().graphicsLayer {
+                alpha = when {
+                    isNeighbor && !dragging -> 0f
+                    fade && isNeighbor -> fraction
+                    fade && page == current -> 1f - fraction
+                    else -> 1f
+                }
+                translationX = when {
+                    isNeighbor && !dragging -> size.width + 24.dp.toPx()
+                    fade -> 0f
+                    else -> offset * (size.width + 24.dp.toPx())
+                }
+                if (tilt) rotationZ = offset * 6f
+            }.clip(RoundedCornerShape(corner))) {
+                val track = currentTrack?.takeIf { it.urn == page.urn } ?: remember(page.urn, page.metadata) {
+                    QueuedTracks.get(page.urn) ?: Downloads.savedTrack(page.urn)
+                        ?: Track(urn = page.urn, artwork_url = page.metadata.extras?.getString("artwork_url"))
+                }
+                val poster = remember(page.metadata, track.urn, track.artwork_url, Downloads.isDownloaded(page.urn),
+                    TrackVisuals.revision(page.urn), LibraryArtwork.running) {
+                    val uri = if (page.urn.isBlank()) null else track.playerArtworkUri(page.metadata.artworkUri)
+                    if (uri == null || uri == page.metadata.artworkUri) page.metadata
+                    else page.metadata.buildUpon().setArtworkUri(uri).build()
+                }
+                if (video && page.urn.isNotBlank()) {
+                    val layer = Modifier.matchParentSize()
+                    VideoArtwork(track, if (zoom == null) layer else layer.immersiveZoom(zoom), held = false) {
+                        states[page.urn] = it
+                    }
+                    DisposableEffect(page.urn) { onDispose { states.remove(page.urn) } }
+                }
+                if (content(page).showPoster) Box(Modifier.matchParentSize()) {
+                    artwork(poster)
+                }
+            }
+        }
+    }
+}

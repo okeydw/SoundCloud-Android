@@ -66,32 +66,36 @@ class PlaybackService : MediaLibraryService() {
             Logs.add("player", "media cache off: ${e.javaClass.simpleName}: ${e.message}")
             RoutingDataSource.Factory(local, network)
         }
-        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(60_000, 180_000, 1_500, 3_000)
-            .setBackBuffer(30_000, true)
-            .setPrioritizeTimeOverSizeThresholds(true)
-            .build()
-
-        val player = ExoPlayer.Builder(this, EqRenderersFactory(this))
-            .setMediaSourceFactory(
-                androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory, AudioExtractors.factory()),
-            )
-            .setLoadControl(loadControl)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(),
-                true,
-            )
-            .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .build()
-
-        runCatching {
-            player.preloadConfiguration =
-                ExoPlayer.PreloadConfiguration(8_000_000L)
+        val attributes = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
+        fun createDeck(ownsFocus: Boolean): ExoPlayer {
+            val buffering = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(60_000, 180_000, 1_500, 3_000)
+                .setBackBuffer(30_000, true)
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .build()
+            val gain = java.util.concurrent.atomic.AtomicReference(1f)
+            return ExoPlayer.Builder(this, EqRenderersFactory(this) {
+                if (Prefs.normalizeVolume) gain.get() else 1f
+            })
+                .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory, AudioExtractors.factory()))
+                .setLoadControl(buffering)
+                .setAudioAttributes(attributes, ownsFocus)
+                .setHandleAudioBecomingNoisy(true)
+                .setWakeMode(C.WAKE_MODE_NETWORK)
+                .build().also {
+                    it.addListener(object : Player.Listener {
+                        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                            gain.set(AudioProfiles.startingGain(mediaItem?.mediaId))
+                        }
+                    })
+                    it.pauseAtEndOfMediaItems = PlaybackDecks.pauseAtBoundary()
+                    it.preloadConfiguration = ExoPlayer.PreloadConfiguration(8_000_000L)
+                    runCatching { it.setPreferredAudioDevice(AudioOutput.resolve(this)) }
+                }
         }
+        val player = PlaybackDecks(createDeck(true))
+        AndroidPresence.bind(player)
         player.repeatMode = Prefs.repeatMode.coerceIn(0, 2)
         ShuffleQueue.onChanged = { scope.launch(Dispatchers.Main) { updateCustomLayout() } }
 
@@ -102,19 +106,37 @@ class PlaybackService : MediaLibraryService() {
         }
 
         player.addListener(object : Player.Listener {
+            private var queueChanged = false
+
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) queueChanged = true
                 notifyLibraryChanged()
+            }
+
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (queueChanged || events.containsAny(
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_POSITION_DISCONTINUITY,
+                        Player.EVENT_IS_PLAYING_CHANGED,
+                        Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                        Player.EVENT_PLAYBACK_STATE_CHANGED,
+                    )
+                ) {
+                    PlaybackResumption.save(applicationContext, player, queueChanged)
+                    queueChanged = false
+                }
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 refreshCurrentTitle()
                 Prefs.activateTrackEq(mediaItem?.mediaId)
                 PlayerWidgets.publish(this@PlaybackService, player)
-                reportListenEvent(mediaItem?.mediaId, reason)
+                reportListenEvent(mediaItem?.mediaId, if (brain?.automaticOverlap(mediaItem) == true) Player.MEDIA_ITEM_TRANSITION_REASON_AUTO else reason)
                 historyJob?.cancel()
                 if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) lastReportedUrn = null
                 updateCustomLayout()
                 if (player.isPlaying) {
+                    player.currentMediaItem?.let { item -> (QueuedTracks.get(item.mediaId) ?: item.toTrackOrNull())?.let(TrackVisuals::afterAudio) }
                     watchForHistory(player)
                     prefetchNext(player)
                 }
@@ -143,6 +165,7 @@ class PlaybackService : MediaLibraryService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 PlayerWidgets.publish(this@PlaybackService, player)
                 if (isPlaying) {
+                    player.currentMediaItem?.let { item -> (QueuedTracks.get(item.mediaId) ?: item.toTrackOrNull())?.let(TrackVisuals::afterAudio) }
                     watchForHistory(player)
                     prefetchNext(player)
                     startTracker(player)
@@ -158,7 +181,7 @@ class PlaybackService : MediaLibraryService() {
             }
         })
 
-        brain = PlayerBrain(this, player, scope).also { it.start() }
+        brain = PlayerBrain(this, player, scope, dataSourceFactory) { createDeck(false) }.also { it.start() }
 
         val openIntent = Intent(this, MainActivity::class.java).apply {
             putExtra("open_player", true)
@@ -203,7 +226,10 @@ class PlaybackService : MediaLibraryService() {
         Together.attachPlayer(player)
         fun route() {
             val device = AudioOutput.resolve(this)
-            runCatching { player.setPreferredAudioDevice(device) }
+            runCatching {
+                player.activeDeck.setPreferredAudioDevice(device)
+                brain?.routeSecondary(device)
+            }
                 .onFailure { Logs.add("player", "output route failed: ${it.javaClass.simpleName}") }
         }
         AudioOutput.watch(this) { route() }
@@ -231,12 +257,12 @@ class PlaybackService : MediaLibraryService() {
 
     private fun BrowserEntry.toBrowserItem(): MediaItem {
         val metadata = MediaMetadata.Builder()
-            .setTitle(title)
+            .setTitle(track?.displayTitle ?: title)
             .setIsBrowsable(browsable)
             .setIsPlayable(!browsable)
             .setMediaType(if (browsable) MediaMetadata.MEDIA_TYPE_FOLDER_MIXED else MediaMetadata.MEDIA_TYPE_MUSIC)
         track?.let { t ->
-            metadata.setArtist(t.user?.username).setDurationMs(t.displayDuration)
+            metadata.setArtist(t.displayArtist).setDurationMs(t.displayDuration)
             Api.artworkUrl(t.artwork_url)?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
                 ?.let { metadata.setArtworkUri(android.net.Uri.parse(it)) }
         }
@@ -258,6 +284,13 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private inner class SessionCallback : MediaLibrarySession.Callback {
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+            PlaybackResumption.restore(applicationContext, isForPlayback)
+
         @OptIn(UnstableApi::class)
         override fun onConnect(
             session: MediaSession,
@@ -418,6 +451,7 @@ class PlaybackService : MediaLibraryService() {
     private fun startTracker(player: Player) {
         trackerJob?.cancel()
         trackerJob = scope.launch(Dispatchers.Main) {
+            var lastSave = android.os.SystemClock.elapsedRealtime()
             while (true) {
                 val urn = player.currentMediaItem?.mediaId
                 if (urn != null && urn == evUrn) {
@@ -427,6 +461,11 @@ class PlaybackService : MediaLibraryService() {
                     evUrn = urn
                 }
                 PlayerWidgets.updateProgress(this@PlaybackService, player)
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastSave >= 10_000L) {
+                    PlaybackResumption.save(applicationContext, player, queueChanged = false)
+                    lastSave = now
+                }
                 kotlinx.coroutines.delay(2_000)
             }
         }
@@ -485,7 +524,10 @@ class PlaybackService : MediaLibraryService() {
             prefetchWriter = writer
             val started = System.currentTimeMillis()
             runCatching { writer.cache() }
-                .onSuccess { Logs.add("player", "next track cached in ${(System.currentTimeMillis() - started) / 1000}s") }
+                .onSuccess {
+                    (QueuedTracks.get(urn) ?: item.toTrackOrNull())?.let(TrackVisuals::afterAudio)
+                    Logs.add("player", "next track cached in ${(System.currentTimeMillis() - started) / 1000}s")
+                }
                 .onFailure { if (it !is InterruptedException) prefetchedUrn = null }
             prefetchWriter = null
         }
@@ -522,7 +564,7 @@ class PlaybackService : MediaLibraryService() {
                 Api.postHistory(
                     urn = urn,
                     title = title,
-                    artistName = md.artist?.toString() ?: "",
+                    artistName = md.uploaderName,
                     artistUrn = md.extras?.getString("artist_urn"),
                     artworkUrl = md.extras?.getString("artwork_url"),
                     duration = md.extras?.getLong("duration") ?: 0L,
@@ -542,6 +584,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        AndroidPresence.bind(null)
         Prefs.activateTrackEq(null)
         prefetchWriter?.cancel()
         Together.detachPlayer()
@@ -550,6 +593,7 @@ class PlaybackService : MediaLibraryService() {
         AudioOutput.unwatch(this)
         scope.cancel()
         mediaSession?.run {
+            PlaybackResumption.save(applicationContext, player, queueChanged = false)
             runCatching { player.pause() }
             PlayerWidgets.publish(this@PlaybackService, player)
             player.release()

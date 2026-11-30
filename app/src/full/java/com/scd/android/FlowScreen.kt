@@ -251,7 +251,7 @@ private fun EstuaryDeck(onOpenWave: () -> Unit) {
     val resumeAt = if (resumed != null) WaveState.lastPositionMs else 0L
     val urn = if (playingWave) NowPlaying.urn else head?.urn
     val title = if (playingWave) NowPlaying.title else head?.displayTitle
-    val artist = if (playingWave) NowPlaying.artist else head?.user?.username
+    val artist = if (playingWave) NowPlaying.artist else head?.displayArtist
     val art: Any? = if (playingWave) NowPlaying.artworkUri else head?.artModel("t250x250")
     val genre = (if (playingWave) NowPlaying.genre else head?.genre)?.takeIf { it.isNotBlank() }
     val samples = rememberWaveSamples(urn, if (playingWave) NowPlaying.waveformUrl else head?.waveform_url, 64)

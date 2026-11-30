@@ -149,7 +149,6 @@ private fun Root(controller: MediaController?) {
     LaunchedEffect(SessionState.expired) {
         SessionGuard.handleExpired(context, controller)
     }
-    SoundCloudReconnect()
 
     val linkToken = PendingLink.token
     val linkPull = PendingLink.pull

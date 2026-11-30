@@ -316,12 +316,26 @@ fun AlbumScreen(id: String, onBack: () -> Unit, onPlay: (List<Track>, Track) -> 
     LaunchedEffect(id, Prefs.offline) { if (Prefs.offline) { failed = album == null; return@LaunchedEffect }; runCatching { Api.catalogAlbum(id) }.onSuccess { album = it }.onFailure { failed = true } }
     val al = album
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(al?.title ?: "…", onBack)
+        val context = androidx.compose.ui.platform.LocalContext.current
+        ScreenHeader(al?.title ?: "…", onBack) {
+            if (al != null) Box {
+                var menu by remember { mutableStateOf(false) }
+                IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.cd_more)) }
+                androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(stringResource(R.string.cd_share)) },
+                        onClick = { menu = false; shareText(context, collectionShareText(al.title, al.tracks)) },
+                    )
+                }
+            }
+        }
         if (al == null) {
             if (failed) Text(stringResource(R.string.catalog_failed), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)) else CenterSpinner()
             return@Column
         }
-        val tracks = al.tracks.filter { !it.urn.startsWith("wanted:") }
+        val original = al.tracks.filter { !it.urn.startsWith("wanted:") }
+        val sorting = rememberTrackSort("album:$id")
+        val tracks = sorting.tracks(original)
         LiteList {
             item {
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -350,7 +364,12 @@ fun AlbumScreen(id: String, onBack: () -> Unit, onPlay: (List<Track>, Track) -> 
                 Spacer(Modifier.height(8.dp))
             }
             item { AlbumActions("album:catalog:$id", al.title, al.cover_url, SavedAlbumInfo(al.type, primaryArtist = al.primary_artist, year = al.release_year),
-                shuffled = Playback.shuffledFrom("album:$id"), shuffle = { Playback.toggleShuffle(controller, "album:$id", tracks.filter(Playback::playable)) }) { tracks } }
+                shuffled = Playback.shuffledFrom("album:$id"), shuffle = { Playback.toggleShuffle(controller, "album:$id", tracks.filter(Playback::playable)) }) { original } }
+            if (tracks.size > 1) item {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    TrackSortBar(sorting, playlist = true) { sorting.loadMetadata(original, it) }
+                }
+            }
             items(tracks, key = { "t:" + it.urn }) { t -> TrackRow(track = t, onClick = { onPlay(tracks, t) }) }
             if (tracks.isEmpty()) {
                 item { Text(stringResource(R.string.catalog_album_empty), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }

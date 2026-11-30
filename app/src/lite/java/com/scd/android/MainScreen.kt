@@ -209,7 +209,7 @@ fun MainScreen(controller: MediaController?, onSignOut: () -> Unit) {
                     exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(260)) { it } +
                         androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)),
                 ) {
-                    PlayerBar(controller, onExpand = { showPlayer = true })
+                    PlayerBar(controller, videoVisible = !showPlayer, onExpand = { showPlayer = true })
                 }
                 if (!Prefs.offline) {
                     NavigationBar(containerColor = NavigationBarDefaults.containerColor.copy(alpha = Prefs.footerAlpha)) {

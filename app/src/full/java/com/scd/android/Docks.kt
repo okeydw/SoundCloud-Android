@@ -86,6 +86,7 @@ fun LiquidPillDock(
     controller: MediaController?,
     haze: HazeState?,
     onOpen: () -> Unit,
+    videoVisible: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val urn = NowPlaying.urn ?: return
@@ -157,21 +158,23 @@ fun LiquidPillDock(
             Modifier.fillMaxSize().padding(start = 11.dp, end = 11.dp, bottom = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FadingTrack(swipe, preview.current, Modifier.weight(1f)) { md ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+                    TrackCoverPager(swipe, preview, Modifier.matchParentSize(), corner = 13.dp, fade = true, playVideo = videoVisible) { md ->
                         Artwork(md.artworkUri?.toString(), Modifier.size(46.dp), corner = 13.dp)
-                        if (spin != null) Box(Modifier.size(46.dp).drawBehind {
-                            rotate(spin.value) {
-                                drawRoundRect(
-                                    Brush.sweepGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent, p.accent.copy(alpha = 0.6f), Color.Transparent)),
-                                    cornerRadius = CornerRadius(13.dp.toPx()), style = Stroke(width = 1.5.dp.toPx()),
-                                )
-                            }
-                        })
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
+                    if (spin != null) Box(Modifier.size(46.dp).drawBehind {
+                        rotate(spin.value) {
+                            drawRoundRect(
+                                Brush.sweepGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent, p.accent.copy(alpha = 0.6f), Color.Transparent)),
+                                cornerRadius = CornerRadius(13.dp.toPx()), style = Stroke(width = 1.5.dp.toPx()),
+                            )
+                        }
+                    })
+                }
+                Spacer(Modifier.width(12.dp))
+                FadingTrack(swipe, preview.current, Modifier.weight(1f)) { md ->
+                    Column {
                         Text(md.formattedTitle, style = GlassType.rowTitle, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(md.artist?.toString().orEmpty(), style = GlassType.small, color = p.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

@@ -6,6 +6,10 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 
+internal const val DOWNLOAD_SCHEME = "scd-download"
+
+internal fun downloadUri(urn: String): Uri = Uri.fromParts(DOWNLOAD_SCHEME, urn, null)
+
 @androidx.annotation.OptIn(UnstableApi::class)
 class RoutingDataSource(
     private val localFactory: DataSource.Factory,
@@ -25,7 +29,12 @@ class RoutingDataSource(
         val source = if (remote) networkFactory.createDataSource() else localFactory.createDataSource()
         for (l in listeners) source.addTransferListener(l)
         delegate = source
-        return source.open(dataSpec)
+        val request = if (scheme == DOWNLOAD_SCHEME) {
+            val urn = dataSpec.uri.schemeSpecificPart
+            val file = Downloads.localFile(urn) ?: throw java.io.FileNotFoundException(urn)
+            dataSpec.withUri(Uri.fromFile(file))
+        } else dataSpec
+        return source.open(request)
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =

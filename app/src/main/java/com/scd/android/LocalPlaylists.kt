@@ -74,6 +74,28 @@ data class LocalPlaylist(
     )
 }
 
+fun Playlist.canEditCover(): Boolean {
+    val local = LocalPlaylists.find(urn)
+    if (local != null) return !local.savedAlbum
+    val owner = soundCloudUserId(user?.urn) ?: return false
+    return owner == soundCloudUserId(Prefs.userUrn)
+}
+
+fun Playlist.shareContent(tracks: List<Track>): String {
+    permalink_url?.takeIf { it.isNotBlank() }?.let { return it }
+    val local = LocalPlaylists.find(urn)
+    val source = local?.remoteUrn ?: local?.source?.removePrefix("album:") ?: urn
+    val id = source.removePrefix("soundcloud:playlists:")
+    if (sharing != "private" && local?.isPrivate != true && source.startsWith("soundcloud:playlists:") && id.isNotEmpty() && id.all { it in '0'..'9' }) {
+        return "https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Fplaylists%2F$id"
+    }
+    return collectionShareText(local?.title ?: title, local?.tracks?.takeIf { local.tracksLoaded } ?: tracks)
+}
+
+fun collectionShareText(title: String, tracks: List<Track>): String =
+    (sequenceOf(title) + tracks.asSequence().map { it.permalink_url?.takeIf(String::isNotBlank) ?: it.displayTitle })
+        .joinToString("\n", limit = 500)
+
 object LocalPlaylists {
     private const val RECREATE_AFTER_MS = 72L * 60 * 60 * 1000
     private const val MAX_CREATE_ATTEMPTS = 3

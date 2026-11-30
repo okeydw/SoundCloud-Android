@@ -44,6 +44,76 @@
 </a>
 </p>
 
+![앱 둘러보기 · SoundCloud Android](../screenshots/overview/poster-ko.webp)
+
+## 몰입 모드의 뮤직비디오
+
+클립을 켜면 커버 대신 또는 플레이어 배경으로 영상을 재생할 수 있어요.
+
+![몰입 모드의 뮤직비디오](../screenshots/full/immersive-video-player.gif)
+
+## 화면 더 보기
+
+<table>
+<tr>
+<td width="50%"><a href="../screenshots/full/live-wave-player.jpg"><img src="../screenshots/overview/wave.webp" width="100%" alt="라이브 웨이브" /></a><br><strong>라이브 웨이브</strong></td>
+<td width="50%"><a href="../screenshots/full/music-discovery.jpg"><img src="../screenshots/overview/discovery.webp" width="100%" alt="탐색과 검색" /></a><br><strong>탐색과 검색</strong></td>
+</tr>
+<tr>
+<td width="50%"><a href="../screenshots/full/profile-playlists.jpg"><img src="../screenshots/overview/library.webp" width="100%" alt="플레이리스트와 미니 플레이어" /></a><br><strong>플레이리스트와 미니 플레이어</strong></td>
+<td width="50%"><a href="../screenshots/full/listening-statistics.jpg"><img src="../screenshots/overview/stats.webp" width="100%" alt="청취 통계" /></a><br><strong>청취 통계</strong></td>
+</tr>
+<tr>
+<td width="50%"><a href="../screenshots/full/appearance-settings.jpg"><img src="../screenshots/overview/appearance.webp" width="100%" alt="화면 설정" /></a><br><strong>화면 설정</strong></td>
+<td width="50%"><a href="../screenshots/full/equalizer.png"><img src="../screenshots/overview/equalizer.webp" width="100%" alt="이퀄라이저" /></a><br><strong>이퀄라이저</strong></td>
+</tr>
+</table>
+
+### Full / Lite
+
+![SoundCloud Full / SoundCloud Lite](../screenshots/overview/full-and-lite.webp)
+
+> 배경, 강조, 텍스트 색상은 RGB 팔레트로 바꿀 수 있습니다. 배경 이미지와 효과도 추가할 수 있습니다.
+
+<details>
+<summary>SoundCloud Full</summary>
+
+<p align="center">
+<a href="../screenshots/full/personal-wave.jpg"><img src="../screenshots/full/personal-wave.jpg" width="31%" alt="웨이브" /></a>
+<a href="../screenshots/full/now-playing.jpg"><img src="../screenshots/full/now-playing.jpg" width="31%" alt="플레이어" /></a>
+<a href="../screenshots/full/profile-playlists.jpg"><img src="../screenshots/full/profile-playlists.jpg" width="31%" alt="플레이리스트" /></a>
+</p>
+<p align="center">
+<a href="../screenshots/full/music-discovery.jpg"><img src="../screenshots/full/music-discovery.jpg" width="31%" alt="장르 탐색" /></a>
+<a href="../screenshots/full/track-search-results.jpg"><img src="../screenshots/full/track-search-results.jpg" width="31%" alt="검색 결과" /></a>
+<a href="../screenshots/full/live-wave-player.jpg"><img src="../screenshots/full/live-wave-player.jpg" width="31%" alt="라이브 웨이브" /></a>
+</p>
+<p align="center">
+<a href="../screenshots/full/listening-statistics.jpg"><img src="../screenshots/full/listening-statistics.jpg" width="31%" alt="청취 통계" /></a>
+<a href="../screenshots/full/appearance-settings.jpg"><img src="../screenshots/full/appearance-settings.jpg" width="31%" alt="화면 설정" /></a>
+<a href="../screenshots/full/equalizer.png"><img src="../screenshots/full/equalizer.png" width="31%" alt="이퀄라이저" /></a>
+</p>
+
+</details>
+
+<details>
+<summary>Lite 스크린샷</summary>
+
+<p align="center">
+<img src="../screenshots/wave.png" width="24%" />
+<img src="../screenshots/player.png" width="24%" />
+<img src="../screenshots/player_immersive.png" width="24%" />
+<img src="../screenshots/search.png" width="24%" />
+</p>
+<p align="center">
+<img src="../screenshots/suggestions.png" width="24%" />
+<img src="../screenshots/library.png" width="24%" />
+<img src="../screenshots/history.png" width="24%" />
+<img src="../screenshots/settings.png" width="24%" />
+</p>
+
+</details>
+
 ---
 
 ## 무엇인가요?
@@ -84,42 +154,6 @@
 1. **데스크톱의 QR (권장).** [SoundCloud-Desktop](https://github.com/zxcloli666/SoundCloud-Desktop)에서 설정 -> 계정 -> 다른 기기로 세션 전송을 연 뒤 QR 코드를 스캔하세요.
 2. **휴대폰의 QR.** 로그인 화면에서 "로그인용 QR 표시"를 누르고, 이미 로그인된 기기에서 스캔하세요.
 3. **브라우저로.** "브라우저로 로그인" 버튼은 일반 SoundCloud 로그인 화면을 엽니다. 나중에 다른 곳에서 로그인하면 이 세션이 끊길 수 있습니다.
-
----
-
-## 스크린샷
-
-> 배경, 강조, 텍스트 색상은 RGB 팔레트로 바꿀 수 있습니다. 배경 이미지와 효과도 추가할 수 있습니다.
-
-### SoundCloud (Full)
-
-<p align="center">
-<img src="../screenshots/full/wave.png" width="24%" />
-<img src="../screenshots/full/player.png" width="24%" />
-<img src="../screenshots/full/equalizer.png" width="24%" />
-<img src="../screenshots/full/search.png" width="24%" />
-</p>
-<p align="center">
-<img src="../screenshots/full/suggestions.png" width="24%" />
-<img src="../screenshots/full/library.png" width="24%" />
-<img src="../screenshots/full/playlists.png" width="24%" />
-<img src="../screenshots/full/settings.png" width="24%" />
-</p>
-
-### SoundCloud Lite
-
-<p align="center">
-<img src="../screenshots/wave.png" width="24%" />
-<img src="../screenshots/player.png" width="24%" />
-<img src="../screenshots/player_immersive.png" width="24%" />
-<img src="../screenshots/search.png" width="24%" />
-</p>
-<p align="center">
-<img src="../screenshots/suggestions.png" width="24%" />
-<img src="../screenshots/library.png" width="24%" />
-<img src="../screenshots/history.png" width="24%" />
-<img src="../screenshots/settings.png" width="24%" />
-</p>
 
 ---
 

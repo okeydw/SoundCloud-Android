@@ -1,0 +1,98 @@
+{
+  "abis": {
+    "arm64-v8a": {
+      "size": 3911522,
+      "sha256": "2e5a1109ea7084a4703caa8f7bd85c73d6a9a1b6ffc49be453831b4dd67ca6a9",
+      "files": {
+        "presence.jar": {
+          "size": 182151,
+          "sha256": "5c58e51b95b8aa4ba6930a54f07892f5088b9528fd035776c5a85d5e517c9343"
+        },
+        "libdiscord_partner_sdk.so": {
+          "size": 8757512,
+          "sha256": "8917c521db3dbe31f26306c1963a7d1c19aaacb8134373611c4aeea58619f2eb"
+        },
+        "libscd_presence.so": {
+          "size": 82352,
+          "sha256": "fd84aa76ee549b44e986ec6bfd9d473b721425e1bd8772499aae9bbfce35ab1a"
+        },
+        "NOTICE.txt": {
+          "size": 18373,
+          "sha256": "e8afa66340c225431e69768543cc34a7240f3494a9d759189fe118620ea8eebf"
+        }
+      },
+      "offset": 43
+    },
+    "armeabi-v7a": {
+      "size": 3315544,
+      "sha256": "6b972e041cd478fedc84a210a1bc524d077d470a2c861a0ce77d68121d428e1e",
+      "files": {
+        "presence.jar": {
+          "size": 182151,
+          "sha256": "5c58e51b95b8aa4ba6930a54f07892f5088b9528fd035776c5a85d5e517c9343"
+        },
+        "libdiscord_partner_sdk.so": {
+          "size": 5604184,
+          "sha256": "27333cdf3bd0827bf776f1d695126d014c87f6991cb487e9eded5d43e0a4d2ef"
+        },
+        "libscd_presence.so": {
+          "size": 46720,
+          "sha256": "528d005b1c100d22cb0ed11a35dcf0a31ffacdbbce144bddd834a111f3305429"
+        },
+        "NOTICE.txt": {
+          "size": 18373,
+          "sha256": "e8afa66340c225431e69768543cc34a7240f3494a9d759189fe118620ea8eebf"
+        }
+      },
+      "offset": 3911610
+    },
+    "x86": {
+      "size": 4243529,
+      "sha256": "588bab724b6ddd377a3c76c14698cad78ca56700c495d85dbea434bd75b1fbfd",
+      "files": {
+        "presence.jar": {
+          "size": 182151,
+          "sha256": "5c58e51b95b8aa4ba6930a54f07892f5088b9528fd035776c5a85d5e517c9343"
+        },
+        "libdiscord_partner_sdk.so": {
+          "size": 9933540,
+          "sha256": "f3d53c506b39f33a5ae89b8d6f1d08551395f92f5c682fca33ac5362696ee064"
+        },
+        "libscd_presence.so": {
+          "size": 72900,
+          "sha256": "0b8ab21cb4a980378d899e007a7b78dd651354fcad4de06b9082218824e951c9"
+        },
+        "NOTICE.txt": {
+          "size": 18373,
+          "sha256": "e8afa66340c225431e69768543cc34a7240f3494a9d759189fe118620ea8eebf"
+        }
+      },
+      "offset": 7227191
+    },
+    "x86_64": {
+      "size": 4161737,
+      "sha256": "7fe63c9f2d76cd77ec75c44e23b24bf75985d29775e9b5c6578736501570cd50",
+      "files": {
+        "presence.jar": {
+          "size": 182151,
+          "sha256": "5c58e51b95b8aa4ba6930a54f07892f5088b9528fd035776c5a85d5e517c9343"
+        },
+        "libdiscord_partner_sdk.so": {
+          "size": 9406320,
+          "sha256": "eb564ed00fdba9acc39127c67b6ac28646c883ebbff288e090d61b07c3cb8435"
+        },
+        "libscd_presence.so": {
+          "size": 76256,
+          "sha256": "a4a33439673d55beea2aa9b8581ff8d278e1c286409f2f53d5a2ba75f5e89e55"
+        },
+        "NOTICE.txt": {
+          "size": 18373,
+          "sha256": "e8afa66340c225431e69768543cc34a7240f3494a9d759189fe118620ea8eebf"
+        }
+      },
+      "offset": 11470760
+    }
+  },
+  "size": 15632748,
+  "sha256": "09e3a0c44b292f016388867f427a98640556f42626d449b83cb9a9b425b6665a"
+}

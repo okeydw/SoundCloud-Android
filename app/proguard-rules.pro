@@ -1,3 +1,4 @@
+-keep interface com.scd.android.PresenceEngine { *; }
 -keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
 
 -keepclassmembers class kotlinx.serialization.json.** { *** Companion; }

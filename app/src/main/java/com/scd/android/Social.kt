@@ -209,7 +209,7 @@ object Auras {
         ok
     }
 
-    private fun parseHex(hex: String?): Int? {
+    fun parseHex(hex: String?): Int? {
         val h = hex?.removePrefix("#") ?: return null
         if (h.length != 6) return null
         return h.toLongOrNull(16)?.let { (0xFF000000 or it).toInt() }

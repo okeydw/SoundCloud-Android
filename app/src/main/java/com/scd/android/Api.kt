@@ -56,7 +56,10 @@ object Api {
     fun storeSession(context: Context, id: String?) {
         val switched = sessionId != id
         sessionId = id
-        if (switched) Likes.reset()
+        if (switched) {
+            PlaybackResumption.clear(context)
+            Likes.reset()
+        }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_SESSION, id).apply()
         if (id == null && ::http.isInitialized) {
@@ -81,6 +84,7 @@ object Api {
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .addInterceptor(NetMonitor.offlineInterceptor(context))
+            .addInterceptor(AndroidProRelay)
             .addNetworkInterceptor { chain ->
                 val req = chain.request()
                 if (Endpoints.trustedHost(req.url.host)) return@addNetworkInterceptor chain.proceed(req)
@@ -447,6 +451,7 @@ object Api {
     }
 
     suspend fun lyrics(urn: String): LyricsResponse? = withContext(Dispatchers.IO) {
+        if (YouTubeImport.isYouTube(urn)) return@withContext YoutubeCaptions.load(urn.substringAfterLast(':'))
         val sid = sessionId
         val req = Request.Builder().url("$API_BASE/lyrics/${enc(urn)}")
             .apply { sid?.let { header("x-session-id", it) } }
@@ -841,6 +846,38 @@ object Api {
         mutate("DELETE", "/blocked-artists/$kind/${enc(id)}", null)
     }
 
+    suspend fun trackComments(urn: String, page: Int): LyricCommentsPage =
+        getJson(API_BASE + "/tracks/" + enc(urn) + "/comments?page=" + page + "&limit=20", LyricCommentsPage.serializer())
+
+    suspend fun lyricCandidates(query: String, duration: Long): List<LyricCandidate> =
+        getJson(API_BASE + "/lyrics/candidates?q=" + enc(query) + "&duration=" + duration.coerceAtLeast(0),
+            LyricCandidates.serializer()).candidates
+
+    suspend fun savePersonalLyrics(urn: String, text: String, candidateId: Long?): LyricsResponse {
+        val body = buildJsonObject {
+            if (candidateId != null) put("lrclibId", candidateId)
+            else put(if (parseLrc(text).any { it.text.isNotBlank() }) "syncedLrc" else "plainText", text)
+        }
+        return json.decodeFromString(LyricsResponse.serializer(), mutate("PUT", "/lyrics/" + enc(urn) + "/own", jsonBody(body.toString())))
+    }
+
+    suspend fun removePersonalLyrics(urn: String) {
+        mutate("DELETE", "/lyrics/" + enc(urn) + "/own", null)
+    }
+
+    suspend fun mobileAccess(): MobileAccess =
+        getJson(API_BASE + "/me/mobile", MobileAccess.serializer(), fresh = true)
+
+    suspend fun startMobileAccess(): MobileLink =
+        json.decodeFromString(MobileLink.serializer(), mutate("POST", "/auth/mobile/link", jsonBody("{}")))
+
+    suspend fun mobileLinkStatus(id: String): String =
+        getJson(API_BASE + "/auth/mobile/link/status?id=" + enc(id), MobileLinkStatus.serializer(), fresh = true).status
+
+    suspend fun disconnectMobileAccess() {
+        mutate("DELETE", "/auth/mobile", null)
+    }
+
     suspend fun paySubscription(): PaySubscription = withContext(Dispatchers.IO) {
         val req = Request.Builder()
             .url("https://pay.scnative.dev/api/me/subscription")
@@ -1077,6 +1114,9 @@ object Api {
         }
     }
 
+    suspend fun syncStatus(): AccountSyncStatus =
+        getJson("$API_BASE/me/sync", AccountSyncStatus.serializer(), fresh = true)
+
     private suspend fun <T> getJson(url: String, strategy: DeserializationStrategy<T>, fresh: Boolean = false): T =
         withContext(Dispatchers.IO) {
             val path = pathOf(url)
@@ -1211,6 +1251,7 @@ data class Track(
     val release_date: String? = null,
     val created_at: String? = null,
     val publisher_metadata: TrackPublisher? = null,
+    val videos: List<TrackVideo>? = null,
 ) {
     val catalogArtist: EnrichmentArtist? get() = enrichment?.primary_artist?.takeIf { it.id.isNotBlank() }
 
@@ -1223,6 +1264,27 @@ data class Track(
             monetization_model == "SUB_HIGH_TIER"
 
     val unavailable: Boolean get() = access == "blocked"
+}
+
+@Serializable
+data class TrackVideo(
+    val kind: String = "",
+    val url: String = "",
+    val offsetMs: Long = 0,
+    val loop: Boolean = false,
+) {
+    val available: Boolean get() = kind in VideoCovers.kinds && storageVideo.matches(url)
+
+    fun sources(): List<String> {
+        val match = storageVideo.matchEntire(url) ?: return emptyList()
+        val service = match.groupValues[1]
+        val path = "/video/" + match.groupValues[2]
+        return (listOf(url) + Endpoints.serviceHosts(service).map { it + path }).distinct()
+    }
+
+    companion object {
+        private val storageVideo = Regex("""https://(storage(?:-star)?)(?:\.r\d{1,2}\.relay)?\.scnative\.(?:dev|space)/video/([A-Za-z0-9_-][A-Za-z0-9._-]*)""")
+    }
 }
 
 @Serializable
@@ -1282,6 +1344,7 @@ data class Playlist(
     val kind: String? = null,
     val sharing: String? = null,
     val last_modified: String? = null,
+    val permalink_url: String? = null,
 ) {
     val isAlbum: Boolean
         get() = kind == "album" || kind == "ep" || kind == "single" || kind == "compilation"
@@ -1383,9 +1446,11 @@ data class LyricsResponse(
     val source: String? = null,
     val language: String? = null,
     val status: String? = null,
+    val syncedWords: String? = null,
+    val own: Boolean = false,
 )
 
-data class LyricLine(val timeMs: Long, val text: String)
+data class LyricLine(val timeMs: Long, val text: String, val words: List<LyricWord> = emptyList())
 
 @Serializable
 data class VibeSearchResponse(
@@ -1407,7 +1472,7 @@ fun parseLrc(lrc: String): List<LyricLine> {
                 fraction.padEnd(3, '0').toLong() - offset).coerceAtLeast(0)
             rest = rest.substring(match.value.length).trimStart()
         }
-        times.map { LyricLine(it, rest.trim()) }
+        times.map { timedLyricLine(it, rest.trim(), offset - (it - times.first())) }
     }.sortedBy { it.timeMs }.toList()
 }
 

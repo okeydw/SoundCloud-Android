@@ -220,7 +220,7 @@ Spotify와 Yandex Music은 곡 제목과 아티스트로 SoundCloud에서 일치
 
 **호환성:** `minSdk 26` (Android 8.0), `targetSdk 35`, `compileSdk 35`.
 
-전체 변경 내역은 [CHANGELOG.md](../CHANGELOG.ko.md)에 있습니다.
+전체 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md)에 있습니다.
 
 ---
 

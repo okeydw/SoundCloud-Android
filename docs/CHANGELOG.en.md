@@ -1,21 +1,28 @@
 ## [0.5.0] Year in review
 
-[Русский](../CHANGELOG.md) · English · [Беларуская](CHANGELOG.be.md) · [Deutsch](CHANGELOG.de.md) · [Español](CHANGELOG.es.md) · [Français](CHANGELOG.fr.md) · [Türkçe](CHANGELOG.tr.md) · [한국어](CHANGELOG.ko.md) · [中文](CHANGELOG.zh.md)
+[Русский](../CHANGELOG.md)
 
-Open the app in December to see your recap if you’ve logged at least 20 plays this year. To watch it again, open Statistics and tap the card above the date range.
+### Year in review
 
-### Library
+You'll see your year in review when you sign in. To see it again, open Statistics.
 
-- Your profile picture stays available offline, even after a restart. The app checks for a new picture when you reconnect.
-- New likes appear at the top. Fixed older likes disappearing after you liked or downloaded a track or restarted the app.
+### Library and artwork
+
+- Your profile picture is saved on your device.
+
+- New likes appear at the top.
 
 ### SoundCloud Core
 
-API requests now use the Rust crates from SoundCloud Core. Fixed automatic switching between relays.
+- We added Rust crates for API requests.
 
-### Playback
+### Fixes
 
-The player selects the full HLS track when available. It could previously play the preview instead.
+- Fixed tracks disappearing from your likes after you liked another track.
+
+- Fixed the HLS bug that played a preview instead of the full track.
+
+- Fixed automatic relay switching.
 
 ---
 

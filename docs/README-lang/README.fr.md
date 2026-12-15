@@ -220,7 +220,7 @@ Consultez la disponibilité et la latence des relais dans Paramètres → Compte
 
 **Compatibilité :** `minSdk 26` (Android 8.0), `targetSdk 35`, `compileSdk 35`.
 
-La liste complète des changements se trouve dans [CHANGELOG.md](../CHANGELOG.fr.md).
+La liste complète des changements se trouve dans [CHANGELOG.md](../../CHANGELOG.md).
 
 ---
 

@@ -220,7 +220,7 @@ Full і Lite можна ўсталяваць адначасова.
 
 **Сумяшчальнасць:** `minSdk 26` (Android 8.0), `targetSdk 35`, `compileSdk 35`.
 
-Поўны спіс змяненняў у [CHANGELOG.md](../CHANGELOG.be.md).
+Поўны спіс змяненняў у [CHANGELOG.md](../../CHANGELOG.md).
 
 ---
 

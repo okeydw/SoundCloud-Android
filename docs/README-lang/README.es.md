@@ -220,7 +220,7 @@ Consulta la disponibilidad y la latencia de los relés en Ajustes → Cuenta →
 
 **Compatibilidad:** `minSdk 26` (Android 8.0), `targetSdk 35`, `compileSdk 35`.
 
-La lista completa de cambios está en [CHANGELOG.md](../CHANGELOG.es.md).
+La lista completa de cambios está en [CHANGELOG.md](../../CHANGELOG.md).
 
 ---
 

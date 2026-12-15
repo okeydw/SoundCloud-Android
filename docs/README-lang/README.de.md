@@ -220,7 +220,7 @@ Verfügbarkeit und Latenz der Relays findest du unter Einstellungen → Konto �
 
 **Kompatibilität:** `minSdk 26` (Android 8.0), `targetSdk 35`, `compileSdk 35`.
 
-Alle Änderungen stehen in [CHANGELOG.md](../CHANGELOG.de.md).
+Alle Änderungen stehen in [CHANGELOG.md](../../CHANGELOG.md).
 
 ---
 

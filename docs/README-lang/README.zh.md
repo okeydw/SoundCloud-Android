@@ -220,7 +220,7 @@ Full 和 Lite 可以同时安装。
 
 **兼容性：** `minSdk 26` (Android 8.0)，`targetSdk 35`，`compileSdk 35`。
 
-完整更新记录见 [CHANGELOG.md](../CHANGELOG.zh.md)。
+完整更新记录见 [CHANGELOG.md](../../CHANGELOG.md)。
 
 ---
 

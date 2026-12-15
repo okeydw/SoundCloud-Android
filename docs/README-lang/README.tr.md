@@ -220,7 +220,7 @@ Aktarma sunucularının durumunu ve gecikmesini Ayarlar → Hesap → Ağ bölü
 
 **Uyumluluk:** `minSdk 26` (Android 8.0), `targetSdk 35`, `compileSdk 35`.
 
-Tüm değişiklikler [CHANGELOG.md](../CHANGELOG.tr.md) dosyasında.
+Tüm değişiklikler [CHANGELOG.md](../../CHANGELOG.md) dosyasında.
 
 ---
 

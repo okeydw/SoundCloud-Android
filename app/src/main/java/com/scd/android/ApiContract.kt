@@ -39,7 +39,7 @@ internal object ApiContract {
     }
 
     fun trackId(raw: String): String = raw.removePrefix("soundcloud:tracks:")
-    fun collectionFailure(body: String): ApiHttpException? {
+    fun collectionFailure(body: String, requireSnapshot: Boolean = false): ApiHttpException? {
         if (!pendingCollection(body)) return null
         val sync = objectOf(body)?.get("sync") as? JsonObject
         val error = sync?.text("errorCode")
@@ -49,7 +49,7 @@ internal object ApiContract {
             else -> "collection_refresh_pending"
         }
         val collection = objectOf(body)?.get("collection") as? JsonArray
-        if (code == "collection_refresh_pending" && !collection.isNullOrEmpty()) return null
+        if (!requireSnapshot && code == "collection_refresh_pending" && !collection.isNullOrEmpty()) return null
         val retryAfter = (sync?.get("retryAfterSeconds") as? JsonPrimitive)?.longOrNull
         return ApiHttpException(503, """{"code":"$code","message":"The collection is not ready"}""", retryAfter)
     }
@@ -67,16 +67,20 @@ internal object ApiContract {
         }
     }.getOrDefault("")
 
+    fun usesOfflineCache(path: String): Boolean {
+        val route = path.substringBefore('?')
+        return !(route.startsWith("/auth") || route.startsWith("/health") || route.startsWith("/recommendations") ||
+            route.startsWith("/lyrics") || route.startsWith("/rooms") || route.startsWith("/me/subscription") || route.endsWith("/stream"))
+    }
+
     fun cacheResponse(response: Response, isApi: Boolean, isImage: Boolean): Response {
         val request = response.request
         if (request.method != "GET" || response.code != 200) return response
         val path = request.url.encodedPath
         if (isApi) {
-            val privateControl = path.startsWith("/auth") || path.startsWith("/health") || path.startsWith("/recommendations") ||
-                path.startsWith("/lyrics") || path.startsWith("/rooms") || path.startsWith("/me/subscription") || path.endsWith("/stream")
-            val pending = !privateControl && pendingCollection(cacheBody(response))
+            val cacheable = usesOfflineCache(path) && !pendingCollection(cacheBody(response))
             return response.newBuilder().removeHeader("Pragma")
-                .header("Cache-Control", if (privateControl || pending) "private, no-store" else "private, max-age=0")
+                .header("Cache-Control", if (cacheable) "private, max-age=0" else "private, no-store")
                 .header("Vary", (response.headers.values("Vary").flatMap { it.split(',') }.map { it.trim() } + "x-session-id").distinct().joinToString(", "))
                 .build()
         }

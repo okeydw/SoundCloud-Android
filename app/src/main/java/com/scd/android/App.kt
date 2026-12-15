@@ -50,6 +50,9 @@ class App : Application(), ImageLoaderFactory {
         PlaylistSnapshots.init(this)
         ExternalAccounts.init(this)
         PlaylistCovers.init(this)
+        PlaylistArt.init(getSharedPreferences("playlist_art", MODE_PRIVATE)) {
+            NetMonitor.isOnline(this) && (!Prefs.prefetchWifiOnly || !NetMonitor.isMetered(this))
+        }
         Recommendations.init(this)
         DownloadFailures.init(this)
         LikesAutoCache.init(this)

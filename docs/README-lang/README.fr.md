@@ -4,7 +4,7 @@
 <a href="README.be.md"><img src="https://img.shields.io/badge/BE-777777?style=flat-square" alt="Беларуская"/></a>
 <a href="README.zh.md"><img src="https://img.shields.io/badge/ZH-777777?style=flat-square" alt="中文"/></a>
 <a href="README.de.md"><img src="https://img.shields.io/badge/DE-777777?style=flat-square" alt="Deutsch"/></a>
-<a href="README.fr.md"><img src="https://img.shields.io/badge/FR-0048FF?style=flat-square" alt="Français"/></a>
+<a href="README.fr.md"><img src="https://img.shields.io/badge/FR-FF5500?style=flat-square" alt="Français"/></a>
 <a href="README.es.md"><img src="https://img.shields.io/badge/ES-777777?style=flat-square" alt="Español"/></a>
 <a href="README.tr.md"><img src="https://img.shields.io/badge/TR-777777?style=flat-square" alt="Türkçe"/></a>
 <a href="README.ko.md"><img src="https://img.shields.io/badge/KO-777777?style=flat-square" alt="한국어"/></a>
@@ -21,26 +21,26 @@
 <p align="center">
 <b>[<a href="https://github.com/zxcloli666/SoundCloud-Desktop">Version Desktop</a>] · [<a href="https://github.com/okeydw/SoundCloud-iOS">Version iOS</a>]</b><br>
 <b>Client SoundCloud non officiel pour Android</b><br>
-Sans pub · Sans captcha · Sans censure
+Wave · Playlists · Musique hors ligne
 </p>
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=for-the-badge&logo=github&color=0048FF&label=VERSION" alt="Version"/>
+<img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=for-the-badge&logo=github&color=FF5500&label=VERSION" alt="Version"/>
 </a>
 
 <a href="https://github.com/okeydw/SoundCloud-Android/releases">
-<img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=for-the-badge&logo=github&color=0048FF&label=Downloads" alt="Downloads"/>
+<img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=for-the-badge&logo=github&color=FF5500&label=Downloads" alt="Downloads"/>
 </a>
 
 <a href="../../LICENSE">
-<img src="https://img.shields.io/badge/License-MIT-0048FF?style=for-the-badge" alt="License"/>
+<img src="https://img.shields.io/badge/License-MIT-FF5500?style=for-the-badge" alt="License"/>
 </a>
 </p>
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/badge/Télécharger_APK-0048FF?style=for-the-badge&logo=android&logoColor=white" alt="Download APK"/>
+<img src="https://img.shields.io/badge/Télécharger_APK-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Download APK"/>
 </a>
 </p>
 
@@ -122,7 +122,7 @@ Active les clips pour remplacer la pochette ou animer le fond du lecteur.
 
 Écrit en **Kotlin + Jetpack Compose + Media3**, il tourne en natif et consomme un minimum de ressources.
 
-Le client existe en deux versions avec les mêmes fonctions, seule l'apparence change :
+Full et Lite peuvent être installées sur le même appareil.
 
 > `SoundCloud Full` - design Glass dans le style de la version Desktop, pour ceux qui aiment ce qui brille et ont un téléphone puissant.
 
@@ -162,11 +162,13 @@ Vient ensuite la connexion, via SoundCloud ou avec un QR code depuis la version 
 ### Musique
 
 - **Vague et recommandations** - notre propre système de recommandations basé sur tes likes et ton historique d'écoute
+- Les réglages de stockage permettent d’activer le fondu enchaîné, la normalisation du volume et le saut des silences. Les paroles peuvent être surlignées par mot ou par ligne. Les téléchargements YouTube conservent les sous-titres disponibles.
+- **[Discord Rich Presence](https://github.com/okeydw/SoundCloud-Android/pkgs/container/soundcloud-android-discord)** - Les deux éditions téléchargent le module adapté à l’appareil lors de sa première activation dans les réglages du compte.
 - **Recherche** - titres, artistes, playlists, albums et recherche par ambiance (un réseau neuronal choisit les titres selon le contexte)
 - **Lecteur** - lecture aléatoire, répétition, file d'attente, paroles, likes et dislikes. Touche le nom de l’artiste dans le lecteur déplié pour ouvrir son profil. Dans les listes, toucher le nom lance le titre.
 - **Égaliseur** - préréglages prêts à l'emploi et possibilité de créer le tien
 - **Playlists** - tes propres playlists locales synchronisées avec SoundCloud, publiques ou privées, l'ordre des titres se change par glisser-déposer et reste enregistré
-- **Tri et ordre des favoris** - une icône compacte au-dessus des titres dans « Moi » : titre, artiste, durée et autres champs. « Modifier l’ordre » permet de déplacer les favoris manuellement ; cet ordre est enregistré sur l’appareil et utilisé pour la lecture. Les playlists n’ont pas de commande de tri.
+- **Tri et ordre des favoris** - une icône compacte au-dessus des titres dans " Moi " : titre, artiste, durée et autres champs. " Modifier l’ordre " permet de déplacer les favoris manuellement ; cet ordre est enregistré sur l’appareil et utilisé pour la lecture. Le tri par favoris place les superlikes avant les favoris, puis les autres titres. Le menu ⋮ permet d’épingler une playlist.
 - **Historique et statistiques** - temps d'écoute, top titres et artistes, graphiques par jour et par heure
 - **Profils** - s'abonner et se désabonner, liens du profil SoundCloud
 - **SoundCloud Auto (bêta)** - scénarios de connexion aux appareils Bluetooth
@@ -174,11 +176,11 @@ Vient ensuite la connexion, via SoundCloud ou avec un QR code depuis la version 
 ### Mode hors ligne
 
 - Téléchargement de titres et de playlists, mode hors ligne avec cache
-- **Réparation HLS** - vérification automatique des anciens téléchargements et manuelle dans « Paramètres → Stockage → Vérifier l'intégrité ». Le conteneur est reconstruit sans réencoder le son pour rétablir la navigation dans le morceau ; les copies incomplètes sont téléchargées à nouveau avec une connexion. Le résultat indique les fichiers restant à réparer.
+- **Réparation HLS** - vérification automatique des anciens téléchargements et manuelle dans " Paramètres → Stockage → Vérifier l'intégrité ". Le conteneur est reconstruit sans réencoder le son pour rétablir la navigation dans le morceau ; les copies incomplètes sont téléchargées à nouveau avec une connexion. Le résultat indique les fichiers restant à réparer.
 - Réglage manuel de la limite du cache et du moment où il est vidé
 - Téléchargements et playlists partagés entre Full et Lite si les deux sont installées (bêta, fonctionne partiellement)
 
-### Import (bêta)
+### Import
 
 - **YouTube / YouTube Music** - likes, playlists et albums via un compte Google
 - **Yandex Music** - likes, playlists et albums par jeton
@@ -189,12 +191,14 @@ Vient ensuite la connexion, via SoundCloud ou avec un QR code depuis la version 
 > Important !!! Nous cherchons des titres similaires, nous n'importons pas l'audio lui-même
 > (mais cela permet de contourner la censure, fck censor)
 
+Pour Spotify et Yandex Music, les morceaux sont recherchés sur SoundCloud par titre et artiste. Pour YouTube, on peut choisir l’original ou une version sur SoundCloud. Les originaux YouTube restent dans la bibliothèque locale.
+
 ---
 
 ## Retours
 Communauté: [Discord](https://discord.gg/Au3ebtfYu3)
 
-Tu as trouvé un bug ou tu as une idée ? Le plus simple est "Paramètres -> À propos du système -> Support" : ouvre une issue sur GitHub ou un ticket sur Discord, les infos de l'appareil sont ajoutées automatiquement. Tu peux aussi [ouvrir une issue](https://github.com/okeydw/SoundCloud-Android/issues/new/choose) toi-même et joindre les logs : "Paramètres -> Logs -> Partager".
+Exportez le diagnostic depuis Paramètres → À propos et joignez-le au signalement. [GitHub Issues](https://github.com/okeydw/SoundCloud-Android/issues/new) · [Guide de dépannage](https://docs.getsoundcloud.app/fix/errors) · [Telegram](https://t.me/soundcloud_desktop)
 
 ---
 
@@ -210,13 +214,13 @@ Tu as trouvé un bug ou tu as une idée ? Le plus simple est "Paramètres -> À 
 | Caméra | CameraX + ML Kit (scanner QR dans Full), ZXing |
 | Stockage | SharedPreferences (paramètres, session), index JSON des téléchargements et des playlists |
 
-Backend: [SoundCloud-Backend](https://github.com/zxcloli666/SoundCloud-Backend).
+[Diagnostic réseau](../../app/src/main/java/com/scd/android/NodeDiagnostics.kt)
 
-État des serveurs [ici](https://status.soundcloud-desktop.fun/)
+Consultez la disponibilité et la latence des relais dans Paramètres → Compte → Réseau.
 
 **Compatibilité :** `minSdk 26` (Android 8.0), `targetSdk 35`, `compileSdk 35`.
 
-La liste complète des changements se trouve dans [CHANGELOG.md](../../CHANGELOG.md).
+La liste complète des changements se trouve dans [CHANGELOG.md](../CHANGELOG.fr.md).
 
 ---
 
@@ -246,14 +250,23 @@ La liste complète des changements se trouve dans [CHANGELOG.md](../../CHANGELOG
 | Domaine | Rôle |
 |---|---|
 | `api.scnative.dev`, `api-star.scnative.dev` | API |
+| `auth.scnative.dev` | Authentification et accès étendu |
 | `stream.scnative.dev`, `stream-star.scnative.dev` | audio |
-| `storage.scnative.dev`, `storage-star.scnative.dev`, `s3.scnative.dev` | stockage des titres |
+| `storage.scnative.dev`, `storage-star.scnative.dev` | stockage des titres |
 | `images.scnative.dev` | pochettes |
 | `pay.scnative.dev` | paiement STAR |
-| `health.scnative.dev` | vérification de la connexion |
-| `call-*.scnative.dev` | « Réseau des utilisateurs » |
-| `*.relay.scnative.dev` | routes de secours |
+| `health.scnative.dev/topology`, `health.r1.relay.scnative.dev/topology`, `health.r2.relay.scnative.dev/topology` | Liste des relais |
+| `s3.scnative.dev/healthz`, `s3.rN.relay.scnative.dev/healthz` | Disponibilité de S3 |
+| `call-1.scnative.dev`, `call-2.scnative.dev` | " Réseau des utilisateurs " |
+| `<service>.rN.relay.scnative.dev` | Liste des relais (r1, r2, r3, r4, ...) |
+| `p1.pro.scnative.dev`, `p2.pro.scnative.dev` | routes de secours |
 | `soundcloud.com`, `api-v2.soundcloud.com`, `*.sndcdn.com` | téléchargement direct du titre depuis SoundCloud |
+
+**Crates Rust**
+
+`sc-api` envoie les requêtes à l’API, `sc-net` choisit le relais et `sc-store` enregistre les favoris et l’historique d’écoute par pages sur l’appareil.
+
+Lors de la compilation, Cargo récupère le code source de [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core/tree/0e51d4fa6d555e70d5497a84f054d437f0be0984), consulte l’index des dépendances sur `index.crates.io` et télécharge les archives depuis `static.crates.io`.
 
 Protocole de connexion par QR : [qr-link-protocol.md](https://github.com/zxcloli666/SoundCloud-Desktop/blob/main/docs/qr-link-protocol.md) dans le dépôt Desktop.
 
@@ -278,7 +291,7 @@ _SoundCloud est une marque de SoundCloud Ltd. Cette application n'est pas affili
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/badge/Télécharger_SoundCloud_Android-0048FF?style=for-the-badge&logo=android&logoColor=white" alt="Télécharger SoundCloud Android"/>
+<img src="https://img.shields.io/badge/Télécharger_SoundCloud_Android-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Télécharger SoundCloud Android"/>
 </a>
 </p>
 

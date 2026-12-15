@@ -2,7 +2,7 @@
 <a href="../../README.md"><img src="https://img.shields.io/badge/RU-777777?style=flat-square" alt="Русский"/></a>
 <a href="README.en.md"><img src="https://img.shields.io/badge/EN-777777?style=flat-square" alt="English"/></a>
 <a href="README.be.md"><img src="https://img.shields.io/badge/BE-777777?style=flat-square" alt="Беларуская"/></a>
-<a href="README.zh.md"><img src="https://img.shields.io/badge/ZH-0048FF?style=flat-square" alt="中文"/></a>
+<a href="README.zh.md"><img src="https://img.shields.io/badge/ZH-FF5500?style=flat-square" alt="中文"/></a>
 <a href="README.de.md"><img src="https://img.shields.io/badge/DE-777777?style=flat-square" alt="Deutsch"/></a>
 <a href="README.fr.md"><img src="https://img.shields.io/badge/FR-777777?style=flat-square" alt="Français"/></a>
 <a href="README.es.md"><img src="https://img.shields.io/badge/ES-777777?style=flat-square" alt="Español"/></a>
@@ -21,26 +21,26 @@
 <p align="center">
 <b>[<a href="https://github.com/zxcloli666/SoundCloud-Desktop">桌面版</a>] · [<a href="https://github.com/okeydw/SoundCloud-iOS">iOS 版</a>]</b><br>
 <b>非官方 SoundCloud Android 客户端</b><br>
-无广告 · 无验证码 · 无审查
+电台 · 播放列表 · 离线音乐
 </p>
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=for-the-badge&logo=github&color=0048FF&label=VERSION" alt="Version"/>
+<img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=for-the-badge&logo=github&color=FF5500&label=VERSION" alt="Version"/>
 </a>
 
 <a href="https://github.com/okeydw/SoundCloud-Android/releases">
-<img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=for-the-badge&logo=github&color=0048FF&label=Downloads" alt="Downloads"/>
+<img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=for-the-badge&logo=github&color=FF5500&label=Downloads" alt="Downloads"/>
 </a>
 
 <a href="../../LICENSE">
-<img src="https://img.shields.io/badge/License-MIT-0048FF?style=for-the-badge" alt="License"/>
+<img src="https://img.shields.io/badge/License-MIT-FF5500?style=for-the-badge" alt="License"/>
 </a>
 </p>
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/badge/下载_APK-0048FF?style=for-the-badge&logo=android&logoColor=white" alt="Download APK"/>
+<img src="https://img.shields.io/badge/下载_APK-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Download APK"/>
 </a>
 </p>
 
@@ -122,7 +122,7 @@
 
 使用 **Kotlin + Jetpack Compose + Media3** 编写，原生运行，资源占用极少。
 
-客户端有两个版本，功能相同，只是外观不同：
+Full 和 Lite 可以同时安装。
 
 > `SoundCloud Full` - 桌面版风格的 Glass 设计，适合喜欢炫酷效果、手机性能强的用户。
 
@@ -162,11 +162,13 @@
 ### 音乐
 
 - **音浪与推荐** - 基于点赞和收听历史的自研推荐系统
+- 在存储设置中可以调整曲目淡入淡出、统一音量或跳过静音。同步歌词可按字词或整行高亮。下载 YouTube 曲目时会保存可用字幕。
+- **[Discord Rich Presence](https://github.com/okeydw/SoundCloud-Android/pkgs/container/soundcloud-android-discord)** - 两个版本都会在首次从账户设置启用此功能时下载适合设备的模块。
 - **搜索** - 曲目、艺人、播放列表、专辑以及氛围搜索（神经网络根据上下文挑选曲目）
 - **播放器** - 随机播放、循环、播放队列、歌词、喜欢与不喜欢。在展开的播放器中点击艺人姓名可打开其主页；在曲目列表中点击姓名则会播放曲目。
 - **均衡器** - 内置预设，也可以创建自己的预设
 - **播放列表** - 与 SoundCloud 同步的本地播放列表，可公开或私密，拖动即可调整曲目顺序并保存
-- **排序与喜欢歌曲的顺序** - 在“我”的歌曲列表上方，通过小图标按标题、艺人、时长等字段排序。“更改顺序”可手动移动喜欢的歌曲，顺序保存在设备上并用于播放。播放列表中没有排序控件。
+- **排序与喜欢歌曲的顺序** - 在“我”的歌曲列表上方，通过小图标按标题、艺人、时长等字段排序。“更改顺序”可手动移动喜欢的歌曲，顺序保存在设备上并用于播放。播放列表中没有排序控件。 按喜欢排序时，超级喜欢排在最前，其次是喜欢，最后是其余曲目。可通过 ⋮ 菜单置顶播放列表。
 - **历史与统计** - 收听时长、热门曲目和艺人、按天和按小时的图表
 - **个人主页** - 关注与取消关注，SoundCloud 主页中的链接
 - **SoundCloud Auto（测试版）** - 创建连接蓝牙设备时的场景
@@ -178,7 +180,7 @@
 - 手动设置缓存上限和清理时间
 - 同时安装两个版本时，Full 和 Lite 共享下载和播放列表（测试版，部分可用）
 
-### 导入（测试版）
+### 导入
 
 - **YouTube / YouTube Music** - 通过 Google 账号导入喜欢、播放列表和专辑
 - **Yandex Music** - 通过令牌导入喜欢、播放列表和专辑
@@ -189,12 +191,14 @@
 > 重要！！！我们搜索的是相似曲目，而不是导入音频本身
 >（但这样可以绕过审查，fck censor）
 
+导入 Spotify 和 Yandex Music 时，应用会按曲名和艺人在 SoundCloud 中查找匹配曲目。导入 YouTube 时可保留原曲或选择 SoundCloud 版本。YouTube 原曲保存在本地曲库中。
+
 ---
 
 ## 反馈
 社区: [Discord](https://discord.gg/Au3ebtfYu3)
 
-发现了 bug 或有想法？最简单的方式是"设置 -> 关于系统 -> 支持"：在 GitHub 上提交 issue 或在 Discord 中创建工单，设备信息会自动填写。也可以手动 [提交 issue](https://github.com/okeydw/SoundCloud-Android/issues/new/choose) 并附上日志："设置 -> 日志 -> 分享"。
+在「设置 → 关于」中导出诊断信息，并附在问题报告中。 [GitHub Issues](https://github.com/okeydw/SoundCloud-Android/issues/new) · [故障排查](https://docs.getsoundcloud.app/fix/errors) · [Telegram](https://t.me/soundcloud_desktop)
 
 ---
 
@@ -210,13 +214,13 @@
 | 相机 | CameraX + ML Kit（Full 中的二维码扫描），ZXing |
 | 存储 | SharedPreferences（设置、会话），下载和播放列表的 JSON 索引 |
 
-后端: [SoundCloud-Backend](https://github.com/zxcloli666/SoundCloud-Backend).
+[网络诊断](../../app/src/main/java/com/scd/android/NodeDiagnostics.kt)
 
-服务器状态请看 [这里](https://status.soundcloud-desktop.fun/)
+前往「设置 → 账户 → 网络」查看中继节点的可用性和延迟。
 
 **兼容性：** `minSdk 26` (Android 8.0)，`targetSdk 35`，`compileSdk 35`。
 
-完整更新记录见 [CHANGELOG.md](../../CHANGELOG.md)。
+完整更新记录见 [CHANGELOG.md](../CHANGELOG.zh.md)。
 
 ---
 
@@ -246,14 +250,23 @@
 | 域名 | 用途 |
 |---|---|
 | `api.scnative.dev`, `api-star.scnative.dev` | API |
+| `auth.scnative.dev` | 身份验证和扩展访问 |
 | `stream.scnative.dev`, `stream-star.scnative.dev` | 音频 |
-| `storage.scnative.dev`, `storage-star.scnative.dev`, `s3.scnative.dev` | 曲目存储 |
+| `storage.scnative.dev`, `storage-star.scnative.dev` | 曲目存储 |
 | `images.scnative.dev` | 封面 |
 | `pay.scnative.dev` | STAR 支付 |
-| `health.scnative.dev` | 连接检测 |
-| `call-*.scnative.dev` | "用户网络" |
-| `*.relay.scnative.dev` | 备用线路 |
+| `health.scnative.dev/topology`, `health.r1.relay.scnative.dev/topology`, `health.r2.relay.scnative.dev/topology` | 中继列表 |
+| `s3.scnative.dev/healthz`, `s3.rN.relay.scnative.dev/healthz` | S3 可用性 |
+| `call-1.scnative.dev`, `call-2.scnative.dev` | "用户网络" |
+| `<service>.rN.relay.scnative.dev` | 中继列表 (r1, r2, r3, r4, ...) |
+| `p1.pro.scnative.dev`, `p2.pro.scnative.dev` | 备用线路 |
 | `soundcloud.com`, `api-v2.soundcloud.com`, `*.sndcdn.com` | 直接从 SoundCloud 下载曲目 |
+
+**Rust 软件包**
+
+`sc-api` 发送 API 请求，`sc-net` 选择中继节点，`sc-store` 在设备上分页保存喜欢的曲目和播放历史。
+
+构建时，Cargo 从 [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core/tree/0e51d4fa6d555e70d5497a84f054d437f0be0984) 获取源代码，从 `index.crates.io` 读取依赖索引，并从 `static.crates.io` 下载软件包。
 
 二维码登录协议：桌面版仓库中的 [qr-link-protocol.md](https://github.com/zxcloli666/SoundCloud-Desktop/blob/main/docs/qr-link-protocol.md)。
 
@@ -278,7 +291,7 @@ _SoundCloud 是 SoundCloud Ltd. 的商标。本应用与 SoundCloud 无关。_
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/badge/下载_SoundCloud_Android-0048FF?style=for-the-badge&logo=android&logoColor=white" alt="下载 SoundCloud Android"/>
+<img src="https://img.shields.io/badge/下载_SoundCloud_Android-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="下载 SoundCloud Android"/>
 </a>
 </p>
 

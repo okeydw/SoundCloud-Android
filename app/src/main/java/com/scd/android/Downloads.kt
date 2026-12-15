@@ -567,6 +567,7 @@ object Downloads {
 
     private suspend fun downloadArt(track: Track): Boolean = withContext(Dispatchers.IO) {
         artworkLocks[track.urn.hashCode().ushr(1) % artworkLocks.size].withLock { writeCover(track) }
+            .also { if (it) PlaylistArt.trackSaved(track.urn) }
     }
 
     private fun writeCover(track: Track, target: File = artFor(track.urn)): Boolean {
@@ -783,17 +784,17 @@ object Downloads {
                     "@${audioSourceLabel(picked)}",
             )
             DownloadFailures.clear(track.urn)
-            runCatching { downloadArt(track) }
             synchronized(index) {
                 volumes.record(track.urn, directory)
                 index[track.urn] = track
                 saveIndex()
+                downloaded = index.keys.toSet()
             }
-            downloaded = downloaded + track.urn
+            finishedListeners.remove(track.urn)?.let { cb -> runCatching { cb(target) } }
+            runCatching { downloadArt(track) }
             if (YouTubeImport.isYouTube(track.urn)) YoutubeCaptions.afterDownload(track.urn.removePrefix(YouTubeImport.PREFIX))
             TrackVisuals.afterAudio(track)
             WaveCache.prefetch(track.urn, track.waveform_url)
-            finishedListeners.remove(track.urn)?.let { cb -> runCatching { cb(target) } }
             true
         } catch (_: Exception) {
             tmp.delete()

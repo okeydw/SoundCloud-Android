@@ -1,0 +1,4 @@
+headers = scd_core.h
+package = com.scd.nativecore
+staticLibraries = libscd_mobile_core.a
+linkerOpts = -lc++ -lz -liconv -lresolv -framework Security -framework SystemConfiguration -framework CoreFoundation

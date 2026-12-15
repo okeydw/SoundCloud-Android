@@ -263,7 +263,7 @@ class PlaybackService : MediaLibraryService() {
             .setMediaType(if (browsable) MediaMetadata.MEDIA_TYPE_FOLDER_MIXED else MediaMetadata.MEDIA_TYPE_MUSIC)
         track?.let { t ->
             metadata.setArtist(t.displayArtist).setDurationMs(t.displayDuration)
-            Api.artworkUrl(t.artwork_url)?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            VideoCovers.displayUrl(t)?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
                 ?.let { metadata.setArtworkUri(android.net.Uri.parse(it)) }
         }
         return MediaItem.Builder().setMediaId(id).setMediaMetadata(metadata.build()).build()

@@ -425,7 +425,7 @@ private fun AuthorStatsList(mine: AuthorStats?, failed: Boolean, onPlay: (List<T
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("${i + 1}", modifier = Modifier.width(28.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                TrackArtwork(Api.artworkUrl(t.artwork_url, "t120x120"), 44.dp)
+                TrackArtwork(t.visibleArtModel("t120x120"), 44.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(t.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
@@ -458,6 +458,7 @@ fun StatsScreen(onBack: () -> Unit, onPlay: (List<Track>, Track) -> Unit) {
     }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(stringResource(R.string.stats_title), onBack)
+        YearRecapEntry()
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             STATS_PERIODS.forEach { p -> FilterChip(selected = period == p && !author, enabled = !author, onClick = { period = p }, label = { Text(statsPeriodLabel(p)) }) }
         }

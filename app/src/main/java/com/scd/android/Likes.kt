@@ -24,13 +24,24 @@ object Likes {
         urns = sp?.getStringSet("urns", emptySet())?.toSet() ?: emptySet()
         changes = runCatching { json.decodeFromString(serializer, sp?.getString("changes", null) ?: "[]") }
             .getOrDefault(emptyList()).associateBy { it.track.urn }
+        chronology = runCatching {
+            json.decodeFromString(LikeChronology.serializer(), sp?.getString("like_chronology", null).orEmpty())
+        }.getOrElse { LikeChronology(changes.values.filter { it.liked }.map { it.track.urn }.asReversed()) }
         manualOrder = LikedTrackOrder.decode(sp?.getString("manual_order", null))
     }
 
     var manualOrder by mutableStateOf(LikedTrackOrder())
         private set
 
-    fun ordered(tracks: List<Track>): List<Track> = manualOrder.apply(tracks)
+    private var chronology by mutableStateOf(LikeChronology())
+
+    private fun saveChronology(next: LikeChronology) {
+        if (chronology == next) return
+        chronology = next
+        sp?.edit()?.putString("like_chronology", json.encodeToString(LikeChronology.serializer(), next))?.apply()
+    }
+
+    fun ordered(tracks: List<Track>): List<Track> = manualOrder.apply(chronology.apply(tracks))
 
     fun reorder(order: List<String>) {
         manualOrder = manualOrder.updated(order)
@@ -77,12 +88,14 @@ object Likes {
         val old = changes
         if (since == version) changes = changes.filterValues { !it.sent }
         val next = overlay(if (since == version) ids else urns + ids)
+        if (since == version) saveChronology(chronology.refreshed(tracks.map { it.urn }, next))
         if (next != urns || changes != old) { urns = next; persist() }
     }
 
     fun reset() = synchronized(lock) {
         version++
         manualOrder = LikedTrackOrder()
+        chronology = LikeChronology()
         changes = emptyMap()
         urns = emptySet()
         superlikes = emptySet()
@@ -129,6 +142,7 @@ object Likes {
                     val keepLike = active || isSuperliked(track.urn)
                     if (keepLike && current === previous) {
                         newlyLiked = active && !isLiked(track.urn)
+                        if (newlyLiked) saveChronology(chronology.withNewLike(track.urn))
                         changes = changes + (track.urn to Change(track, liked = true, sent = true))
                         urns = urns + track.urn
                         version++
@@ -148,6 +162,7 @@ object Likes {
 
     private fun change(track: Track, liked: Boolean) {
         version++
+        if (liked) saveChronology(chronology.withNewLike(track.urn))
         changes = (changes - track.urn) + (track.urn to Change(track, liked))
         urns = if (liked) urns + track.urn else urns - track.urn
         persist()

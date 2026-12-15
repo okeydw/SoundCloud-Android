@@ -76,7 +76,7 @@ fun ReorderDialog(tracks: List<Track>, onDismiss: () -> Unit, onSave: (List<Stri
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AsyncImage(
-                                model = t.artModel("t120x120"),
+                                model = t.visibleArtModel("t120x120"),
                                 contentDescription = null,
                                 modifier = Modifier.size(40.dp),
                             )

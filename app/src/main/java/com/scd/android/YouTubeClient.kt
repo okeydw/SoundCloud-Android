@@ -117,7 +117,13 @@ class YouTubeClient(
             }.toMap()
             val path = uri.path.orEmpty().trim('/')
             val signedIn = Prefs.ytCookies.isNotBlank()
-            val list = query["list"]?.takeIf { !it.startsWith("RD") && if (it == "WL" || it == "LL") signedIn else LIST.matches(it) }
+            val list = query["list"]?.takeIf {
+                when {
+                    it == "WL" || it == "LL" -> signedIn
+                    it.startsWith("RD") -> it.startsWith("RDRP") && LIST.matches(it)
+                    else -> LIST.matches(it)
+                }
+            }
             val video = when {
                 host == "youtu.be" -> path.substringBefore('/')
                 path.startsWith("shorts/") || path.startsWith("embed/") || path.startsWith("live/") -> path.substringAfter('/').substringBefore('/')
@@ -375,9 +381,35 @@ class YouTubeClient(
         throw YtException(lastReason)
     }
 
-    private fun collectVideos(root: JsonElement, out: LinkedHashMap<String, YtVideo>, tokens: MutableList<String>) {
+    private fun durationMs(label: String?): Long {
+        val parts = label?.split(':') ?: return 0L
+        if (parts.size !in 2..3) return 0L
+        return parts.fold(0L) { total, part -> total * 60 + (part.toIntOrNull() ?: return 0L) } * 1000L
+    }
+
+    private fun playlistLockup(item: JsonObject, playlistId: String): YtVideo? {
+        if (str(item, "contentType") != "LOCKUP_CONTENT_TYPE_VIDEO") return null
+        val id = str(item, "contentId")?.takeIf { ID.matches(it) } ?: return null
+        val watch = el(item, "rendererContext", "commandContext", "onTap", "innertubeCommand", "watchEndpoint")
+        if (str(watch, "playlistId") != playlistId || str(watch, "videoId") != id) return null
+        val meta = el(item, "metadata", "lockupMetadataViewModel")
+        val title = text(el(meta, "title"))?.takeIf { it.isNotBlank() } ?: return null
+        val author = text(el(meta, "metadata", "contentMetadataViewModel", "metadataRows", 0, "metadataParts", 0, "text"))
+        val thumb = el(item, "contentImage", "thumbnailViewModel")
+        val badge = find(thumb, "thumbnailBadgeViewModel")
+        val sources = el(thumb, "image", "sources") as? JsonArray
+        val url = str(sources?.lastOrNull(), "url")?.substringBefore('?')?.takeIf { it.isNotBlank() }
+        return YtVideo(id, title, cleanAuthor(author.orEmpty()), durationMs(str(badge, "text")), url ?: thumbFor(id))
+    }
+
+    private fun collectVideos(root: JsonElement, out: LinkedHashMap<String, YtVideo>, tokens: MutableList<String>, playlistId: String? = null) {
         when (root) {
             is JsonObject -> {
+                if (playlistId != null) {
+                    (root["lockupViewModel"] as? JsonObject)?.let { item ->
+                        playlistLockup(item, playlistId)?.let { video -> out.getOrPut(video.id) { video } }
+                    }
+                }
                 (root["playlistVideoRenderer"] as? JsonObject)?.let { r ->
                     val id = str(r, "videoId")
                     if (id != null && str(r, "isPlayable") != "false") {
@@ -396,13 +428,11 @@ class YouTubeClient(
                     val id = str(r, "videoId")
                     if (id != null) {
                         out.getOrPut(id) {
-                            val len = text(r["lengthText"]).orEmpty().split(':').mapNotNull { it.toLongOrNull() }
-                                .fold(0L) { acc, n -> acc * 60 + n }
                             YtVideo(
                                 id = id,
                                 title = text(r["title"]).orEmpty(),
                                 author = cleanAuthor(text(r["longBylineText"]) ?: text(r["shortBylineText"]).orEmpty()),
-                                durationMs = len * 1000L,
+                                durationMs = durationMs(text(r["lengthText"])),
                                 thumbnail = bestThumb(r["thumbnail"]) ?: thumbFor(id),
                             )
                         }
@@ -410,11 +440,11 @@ class YouTubeClient(
                 }
                 str(root, "continuationCommand", "token")?.let { tokens += it }
                 for ((k, v) in root) {
-                    if (k == "playlistVideoRenderer" || k == "playlistPanelVideoRenderer") continue
-                    collectVideos(v, out, tokens)
+                    if (k == "playlistVideoRenderer" || k == "playlistPanelVideoRenderer" || k == "lockupViewModel") continue
+                    collectVideos(v, out, tokens, playlistId)
                 }
             }
-            is JsonArray -> root.forEach { collectVideos(it, out, tokens) }
+            is JsonArray -> root.forEach { collectVideos(it, out, tokens, playlistId) }
             else -> Unit
         }
     }
@@ -430,7 +460,7 @@ class YouTubeClient(
                 ?: text(el(first, "header", "playlistHeaderRenderer", "title"))
                 ?: str(first, "header", "pageHeaderRenderer", "pageTitle")
             var tokens = mutableListOf<String>()
-            collectVideos(first, out, tokens)
+            collectVideos(first, out, tokens, id)
             onProgress(out.size)
             var guard = 0
             while (tokens.isNotEmpty() && out.size < limit && guard < 60) {
@@ -441,7 +471,7 @@ class YouTubeClient(
                     .onFailure { log("browse more: ${it.message}") }
                     .getOrNull() ?: break
                 val before = out.size
-                collectVideos(next, out, tokens)
+                collectVideos(next, out, tokens, id)
                 onProgress(out.size)
                 if (out.size == before) break
             }

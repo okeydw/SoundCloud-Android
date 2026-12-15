@@ -53,7 +53,7 @@ fun TrackMenuDialog(track: Track, onDismiss: () -> Unit, onPlay: () -> Unit, onR
     AppDialog(onDismiss) {
         Column(Modifier.padding(vertical = 16.dp)) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                TrackArtwork(track.artModel("t120x120"), 52.dp)
+                TrackArtwork(track.visibleArtModel("t120x120"), 52.dp)
                 Spacer(Modifier.width(12.dp))
                 SelectionContainer(Modifier.weight(1f)) {
                     Column {

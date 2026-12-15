@@ -78,7 +78,11 @@ private fun GenreDots(tracks: List<Track>) {
 @Composable
 private fun CrateStack(playlist: Playlist, tracks: List<Track>) {
     val p = LocalGlass.current
-    val ghosts = remember(tracks) { tracks.drop(1).take(2) }
+    val ghosts = remember(tracks) {
+        tracks.asSequence().drop(1)
+            .filter { !isScUrn(it.urn) || !it.artwork_url.isNullOrBlank() }
+            .take(2).toList()
+    }
     Box(Modifier.size(196.dp), contentAlignment = Alignment.Center) {
         ghosts.reversed().forEachIndexed { i, t ->
             val depth = ghosts.size - i
@@ -430,7 +434,7 @@ fun TrackActionsSheet(track: Track, onDismiss: () -> Unit, onRemove: (() -> Unit
     }
     GlassSheet(onDismiss) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(track.artModel("t120x120"), Modifier.size(56.dp), corner = 14.dp)
+            Artwork(track.visibleArtModel("t120x120"), Modifier.size(56.dp), corner = 14.dp)
             Spacer(Modifier.width(14.dp))
             androidx.compose.foundation.text.selection.SelectionContainer(Modifier.weight(1f)) {
                 Column {

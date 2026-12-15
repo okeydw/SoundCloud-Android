@@ -144,7 +144,7 @@ private fun Root(controller: MediaController?) {
     }
 
     when {
-        signedIn -> FullMain(controller, offlineGuest = false, onSignOut = { SessionGuard.signOut(context, controller) })
+        signedIn -> ProfileAvatarHost { YearRecapHost { FullMain(controller, offlineGuest = false, onSignOut = { SessionGuard.signOut(context, controller) }) } }
         guest -> FullMain(controller, offlineGuest = true, onSignOut = { guest = false })
         else -> GlassLoginScreen(onGuest = { guest = true })
     }
@@ -434,7 +434,7 @@ fun SettingsGlass(onSignOut: () -> Unit) {
         SettingsInsetsColumn {
             SettingsScreen(
                 username = Prefs.username,
-                avatar = Prefs.avatarUrl,
+                avatar = LocalProfileAvatar.current,
                 onBack = { nav.pop() },
                 onLogout = {
                     nav.clear()

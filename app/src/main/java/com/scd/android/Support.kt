@@ -80,7 +80,9 @@ object Support {
 
     suspend fun appIssue(context: Context) {
         val m = pretty(metrics(context))
-        val body = "**Что случилось**\n\n\n**Как повторить**\n1. \n\n**Метрика**\n```json\n$m\n```\n"
+        val body = "**${context.getString(R.string.support_issue_what)}**\n\n\n" +
+            "**${context.getString(R.string.support_issue_steps)}**\n1. \n\n" +
+            "**${context.getString(R.string.support_issue_diagnostics)}**\n```json\n$m\n```\n"
         val title = "[" + (if (context.packageName.endsWith(".full")) "Full" else "Lite") + "] "
         open(context, "$APP_ISSUES?title=${Uri.encode(title)}&body=${Uri.encode(body)}")
     }
@@ -91,7 +93,9 @@ object Support {
     }
 
     fun apiIssue(context: Context) {
-        val body = "**Что случилось**\n\n\n**Эндпоинт / хост**\n${Api.API_BASE.removePrefix("https://")} · ${Endpoints.activeNode}\n\n**Клиент**\nSoundCloud Android ${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""}\n"
+        val body = "**${context.getString(R.string.support_issue_what)}**\n\n\n" +
+            "**${context.getString(R.string.support_issue_endpoint)}**\n${Api.API_BASE.removePrefix("https://")} · ${Endpoints.activeNode}\n\n" +
+            "**${context.getString(R.string.support_issue_client)}**\nSoundCloud Android ${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""}\n"
         open(context, "$API_ISSUES?title=${Uri.encode("[Android] ")}&body=${Uri.encode(body)}")
     }
 

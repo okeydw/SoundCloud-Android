@@ -6,6 +6,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -18,6 +20,8 @@ import java.io.RandomAccessFile
 import java.net.URLDecoder
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
 class NoPlayableSourceException(message: String = MESSAGE) : IOException(message) {
@@ -38,6 +42,28 @@ class NoPlayableSourceException(message: String = MESSAGE) : IOException(message
 }
 
 class MixedSourceException : IOException("cached part belongs to another file")
+
+internal fun <T : Any> resolveWhilePlaying(
+    resolve: () -> T,
+    hasPendingAudio: () -> Boolean,
+    acceptAudio: (Long) -> Boolean,
+): T? {
+    if (!hasPendingAudio()) return resolve()
+    if (acceptAudio(0)) return null
+    val lookup = FutureTask(resolve)
+    Dispatchers.IO.asExecutor().execute(lookup)
+    try {
+        while (!lookup.isDone && hasPendingAudio()) {
+            if (acceptAudio(100)) return null
+        }
+        if (hasPendingAudio() && acceptAudio(0)) return null
+        return lookup.get()
+    } catch (e: ExecutionException) {
+        throw e.cause ?: e
+    } finally {
+        lookup.cancel(true)
+    }
+}
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
@@ -89,11 +115,13 @@ class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
         var escalated = false
         var reachable = false
         var mismatched = false
-        var racer = Racer()
+        val racer = Racer()
+        var streamingFlight: Flight? = null
         var refreshed = false
         var upperStartedAt = 0L
         var lastUpperTier: Quality? = null
         var backupStarted = false
+        if (position == 0L && urn != null) Logs.add("stream", "opening $urn")
 
         fun upperLeft(): Long =
             (QualityLadder.BACKUP_MS - (System.currentTimeMillis() - upperStartedAt)).coerceAtLeast(0L)
@@ -106,8 +134,7 @@ class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
             val deadline = System.currentTimeMillis() + budgetMs
             while (racer.pending > 0) {
                 val left = deadline - System.currentTimeMillis()
-                if (left <= 0L) return null
-                val (flight, result) = racer.next(left) ?: return null
+                val (flight, result) = racer.next(left.coerceAtLeast(0L)) ?: return null
                 val storage = isStorage(flight.url)
                 val res = result.getOrNull()
                 if (res == null) {
@@ -157,15 +184,13 @@ class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
         fun take(won: Pair<Flight, Response>): Boolean {
             val (flight, r) = won
             pickedHeader = r.header("x-audio-quality")?.lowercase()
-            racer.finish(flight)
-            racer = Racer()
             val url = flight.url
             answered(url, null)
             val storage = isStorage(url)
             if (!storage) reachable = true
             val size = r.body?.contentLength() ?: -1L
             val unsized = size < 0
-            val suspect = size in 1..SNIPPET_MAX_BYTES && urn != null && (expectedMs[urn] ?: 0L) > 45_000L
+            val suspect = (size in 1..SNIPPET_MAX_BYTES || isForcedHq(urn)) && urn != null && (expectedMs[urn] ?: 0L) > 45_000L
             val fragmentedMp4 = if (!unsized && !suspect && !storage && position == 0L && cacheFile != null) {
                 try {
                     val head = r.peekBody(8).bytes()
@@ -201,22 +226,31 @@ class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
                     if (storage) noteStorageFail(url)
                     return false
                 }
-                if (url != requested) logAttempt(url, requested, "ok", flight.started)
+                if (position == 0L || url != requested) logAttempt(r.request.url.toString(), requested, "audio ready", flight.started)
                 remember(urn, url, requested)
                 evictCache()
                 ladder[url]?.let { verdict.served(it) }
                 pickedUrl = url
                 return true
             }
-            if (url != requested) logAttempt(url, requested, "ok", flight.started)
+            if (position == 0L || url != requested) logAttempt(r.request.url.toString(), requested, "audio ready", flight.started)
             picked = r
+            streamingFlight = flight
             ladder[url]?.let { verdict.served(it) }
             pickedUrl = url
             return true
         }
 
+        fun lookup(fetch: () -> Resolved): Resolved? {
+            if (pickedUrl != null) return null
+            return resolveWhilePlaying(fetch, { racer.pending > 0 }) { waitMs ->
+                settle(waitMs)?.let(::take) == true
+            }
+        }
+
         try {
-            for (candidate in candidates(requested, urn, if (position > 0L) urn?.let { lastServed[it] } else null, ladderOn = position == 0L)) {
+            for (candidate in candidates(requested, urn, if (position > 0L) urn?.let { lastServed[it] } else null, ladderOn = position == 0L, lookup = ::lookup)) {
+                if (pickedUrl != null) break
                 val storage = isStorage(candidate)
                 if (regular > 0 && !escalated && urn != null) {
                     escalated = true
@@ -317,13 +351,16 @@ class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
                 if (won != null && take(won)) break
             }
             if (pickedUrl == null && racer.pending > 0) {
-                val won = settle(LATE_WAIT_MS)
-                if (won != null) take(won)
+                val deadline = System.currentTimeMillis() + LATE_WAIT_MS
+                while (racer.pending > 0) {
+                    val won = settle(deadline - System.currentTimeMillis()) ?: break
+                    if (take(won)) break
+                }
             }
         } catch (e: InterruptedException) {
             throw java.io.InterruptedIOException("stream open cancelled")
         } finally {
-            racer.finish(null)
+            racer.finish(streamingFlight)
             if (escalated && urn != null) StreamStatus.end(urn)
             verdict.settle()
         }
@@ -448,6 +485,7 @@ class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
         urn: String?,
         pinned: String? = null,
         ladderOn: Boolean = false,
+        lookup: (() -> Resolved) -> Resolved?,
     ): Sequence<String> = sequence {
         val isStream = requested.contains("/stream/")
         val seen = mutableSetOf<String>()
@@ -456,7 +494,7 @@ class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
             yield(pinned)
         }
         if (isStream && ladderOn && urn != null) {
-            for (url in ladderCandidates(requested, urn)) {
+            for (url in ladderCandidates(requested, urn, lookup)) {
                 if (seen.add(url)) yield(url)
             }
         }
@@ -475,17 +513,18 @@ class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
         if (seen.add(requested)) yield(requested)
         if (!isStream) return@sequence
 
-        for (url in escalation(requested)) {
+        for (url in escalation(requested, lookup)) {
             if (seen.add(url)) yield(url)
         }
     }
 
-    private fun escalation(requested: String): Sequence<String> = sequence {
+    private fun escalation(requested: String, lookup: (() -> Resolved) -> Resolved?): Sequence<String> = sequence {
         val urn = urnFromStreamUrl(requested)
         val regular = urn != null && !isGoPlus(urn) && !isForcedHq(urn)
         if (regular) {
-            yieldAll(resolveDownload(requested).urls)
-            ScAnon.sourceUrl(urn!!)?.let { yield(it) }
+            storageCandidates(requested).firstOrNull { !it.contains("/redirect/") && !storageCooling(it) }?.let { yield(it) }
+            yieldAll((lookup { resolveDownload(requested) } ?: return@sequence).urls)
+            yieldAll((lookup { Resolved(listOfNotNull(ScAnon.sourceUrl(urn!!))) } ?: return@sequence).urls)
         }
         starHq(requested)?.let { yield(it) }
         starPlain(requested)?.let { yield(it) }
@@ -493,12 +532,14 @@ class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
         if (!regular) {
             val sq = QualityLadder.tierUrl(requested, Quality.SQ)
             if (sq != requested) yield(sq)
-            yieldAll(resolveDownload(sq).urls)
-            if (urn != null && !isGoPlus(urn)) ScAnon.sourceUrl(urn)?.let { yield(it) }
+            yieldAll((lookup { resolveDownload(sq) } ?: return@sequence).urls)
+            if (urn != null && !isGoPlus(urn)) {
+                yieldAll((lookup { Resolved(listOfNotNull(ScAnon.sourceUrl(urn))) } ?: return@sequence).urls)
+            }
         }
     }
 
-    private fun ladderCandidates(requested: String, urn: String): Sequence<String> = sequence {
+    private fun ladderCandidates(requested: String, urn: String, lookup: (() -> Resolved) -> Resolved?): Sequence<String> = sequence {
         val tiers = QualityLadder.upperTiers(QualityLadder.allowed(QualityLadder.wanted()))
         if (tiers.isEmpty()) return@sequence
         val stored = Quality.parse(storageQuality[urn])
@@ -522,7 +563,7 @@ class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
                 yield(url)
             }
             if (tier != Quality.UQ) {
-                val resolved = resolveDownload(QualityLadder.tierUrl(requested, tier))
+                val resolved = lookup { resolveDownload(QualityLadder.tierUrl(requested, tier)) } ?: return@sequence
                 verdict.asked(tier)
                 verdict.answered(tier, if (resolved.url == null) resolved.refusedFor else null)
                 for (url in resolved.urls) {
@@ -547,6 +588,7 @@ class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
 
     private fun buildGet(url: String, dataSpec: DataSpec, position: Long, length: Long): Request {
         val builder = Api.authorize(Request.Builder().url(url), url)
+            .tag(AudioRoute.PlaybackBody::class.java, AudioRoute.PlaybackBody)
             .cacheControl(okhttp3.CacheControl.Builder().noStore().build())
         if (position != 0L || length != C.LENGTH_UNSET.toLong()) {
             val range = buildString {

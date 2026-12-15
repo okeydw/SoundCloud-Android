@@ -167,7 +167,7 @@ private fun Root(controller: MediaController?) {
     }
 
     if (signedIn) {
-        MainScreen(controller, onSignOut = { SessionGuard.signOut(context, controller) })
+        ProfileAvatarHost { YearRecapHost { MainScreen(controller, onSignOut = { SessionGuard.signOut(context, controller) }) } }
     } else {
         LoginScreen()
     }

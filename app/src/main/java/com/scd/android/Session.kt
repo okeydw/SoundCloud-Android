@@ -229,11 +229,15 @@ object Startup {
 }
 
 object Health {
-    private const val GRACE_MS = 15_000L
-
     private val kicks = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
 
+    @Volatile
+    private var confirmedUntil = 0L
+
+    internal val relayConfirmed: Boolean get() = android.os.SystemClock.elapsedRealtime() < confirmedUntil
+
     fun kick() {
+        confirmedUntil = 0L
         kicks.trySend(Unit)
     }
 
@@ -247,43 +251,57 @@ object Health {
         private set
 
     suspend fun watch(context: Context) {
-        var netLostAt = 0L
-        var serverLostAt = 0L
+        val health = RelayHealth()
         while (true) {
-            val now = android.os.SystemClock.elapsedRealtime()
-            val net = hasNetwork(context)
-            if (net) {
-                netLostAt = 0L
+            kicks.tryReceive()
+            val wasOffline = Prefs.offline
+            if (!health.shouldProbe(Prefs.offlineManual, wasOffline, Prefs.autoOffline)) {
                 noInternet = false
-            } else {
-                if (netLostAt == 0L) netLostAt = now
-                noInternet = now - netLostAt >= GRACE_MS
-            }
-            val auto = Prefs.autoOffline && !Prefs.offlineManual
-            val ok = if (net && (!Prefs.offline || auto)) Api.healthOk() else true
-            val after = android.os.SystemClock.elapsedRealtime()
-            if (ok) {
-                serverLostAt = 0L
                 serverDown = false
-            } else {
-                if (serverLostAt == 0L) serverLostAt = now
-                serverDown = after - serverLostAt >= GRACE_MS
+                health.reset()
+                kicks.receive()
+                continue
             }
-            if (auto) {
-                if (!Prefs.offline && (!net || serverDown)) {
+            val net = hasNetwork(context)
+            val started = android.os.SystemClock.elapsedRealtime()
+            val mode = Endpoints.relayMode
+            val active = Endpoints.activeNode
+            val relays = Endpoints.relayNodes
+            val preferred = mode.takeIf { it in relays || it in ProRelay.nodes }
+            val node = health.find(
+                active.takeUnless { it == Endpoints.DIRECT } ?: relays.first(),
+                preferred, relays, !net || wasOffline, started, Api::healthOk,
+            )
+            if (kicks.tryReceive().isSuccess || net != hasNetwork(context) || mode != Endpoints.relayMode ||
+                active != Endpoints.activeNode || relays != Endpoints.relayNodes ||
+                Prefs.offlineManual || wasOffline != Prefs.offline) continue
+
+            if (node != null && node != active) Endpoints.useHealthyRelay(node)
+            val finished = android.os.SystemClock.elapsedRealtime()
+            confirmedUntil = if (!net && node != null) finished + 15_000L else 0L
+            val down = health.unavailable(started, finished, node != null)
+            noInternet = down && !net
+            serverDown = down && net
+            if (Prefs.autoOffline) {
+                if (!wasOffline && down) {
                     Prefs.setOfflineAuto(true)
-                    Logs.add("net", if (!net) "no network → offline mode" else "server unreachable → offline mode")
+                    Logs.add("net", "all relays unreachable → offline mode")
                     toast(context, R.string.offline_auto_on)
-                } else if (Prefs.offline && net && ok) {
+                } else if (wasOffline && node != null) {
                     Prefs.setOfflineAuto(false)
-                    Logs.add("net", "network is back → online")
+                    Logs.add("net", "relay $node reachable → online")
                     toast(context, R.string.offline_auto_off)
                     App.scope.launch { runCatching { Likes.refreshSuperlikes() } }
                     PlaylistPrefetch.run(context)
                 }
             }
-            if (net && ok && !Prefs.offline) Likes.sync()
-            kotlinx.coroutines.withTimeoutOrNull(if (netLostAt != 0L || serverLostAt != 0L || (auto && Prefs.offline)) 4_000L else 12_000L) { kicks.receive() }
+            if (node != null && !Prefs.offline) Likes.sync()
+            val delayMs = when {
+                !net && down -> 30_000L
+                node == null -> 4_000L
+                else -> 12_000L
+            }
+            kotlinx.coroutines.withTimeoutOrNull(delayMs) { kicks.receive() }
         }
     }
 }

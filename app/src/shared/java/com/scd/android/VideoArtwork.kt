@@ -57,18 +57,34 @@ internal fun VideoKindSettings(modifier: Modifier = Modifier) {
 }
 
 private data class RecentTrack(val track: Track, val fetched: kotlin.time.TimeMark)
-private val recentDetails = LinkedHashMap<Pair<String?, String>, RecentTrack>()
 private val detailLocks = List(4) { Mutex() }
+private val detailCaches = List(detailLocks.size) { LinkedHashMap<Pair<String?, String>, RecentTrack>() }
 
 internal suspend fun playerTrackDetails(urn: String): Track {
     val key = Api.sessionId to urn
-    return detailLocks[(urn.hashCode() and Int.MAX_VALUE) % detailLocks.size].withLock {
+    val slot = (urn.hashCode() and Int.MAX_VALUE) % detailLocks.size
+    return detailLocks[slot].withLock {
+        val recentDetails = detailCaches[slot]
         recentDetails[key]?.takeIf { it.fetched.elapsedNow().inWholeSeconds < 60 }?.track
             ?: Api.trackByUrn(urn).also { track ->
                 recentDetails[key] = RecentTrack(track, kotlin.time.TimeSource.Monotonic.markNow())
-                if (recentDetails.size > 12) recentDetails.remove(recentDetails.keys.first())
+                if (recentDetails.size > 24) recentDetails.remove(recentDetails.keys.first())
             }
     }
+}
+
+@Composable
+internal fun Track.visibleArtModel(size: String = "t500x500"): Any? {
+    val model = artModel(size)
+    if (!artwork_url.isNullOrBlank() || !isScUrn(urn) || Prefs.offline || model is java.io.File) return model
+    val details = key(urn, Api.sessionId) {
+        produceState<Track?>(null) {
+            value = try { playerTrackDetails(urn) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { null }
+        }.value
+    }
+    return details?.let { VideoCovers.displayUrl(it, size) } ?: model
 }
 
 private suspend fun coverSources(urn: String, order: List<String>): List<CoverStream> {

@@ -1,0 +1,47 @@
+[package]
+name = "sc-net"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/zxcloli666/SoundCloud-Core"
+description = "HTTP transport on wreq: browser fingerprint, edge tiers, DoH fallback, health probes, relay speed, image cache and asset proxy served as app routes"
+
+[features]
+test-support = ["dep:rustls", "dep:tokio-rustls"]
+
+[dependencies]
+sc-app = { version = "0.1.0", git = "https://github.com/zxcloli666/SoundCloud-Core", rev = "0e51d4fa6d555e70d5497a84f054d437f0be0984" }
+sc-diag = { version = "0.1.0", git = "https://github.com/zxcloli666/SoundCloud-Core", rev = "0e51d4fa6d555e70d5497a84f054d437f0be0984" }
+sc-fingerprint = { version = "0.1.0", git = "https://github.com/zxcloli666/SoundCloud-Core", rev = "0e51d4fa6d555e70d5497a84f054d437f0be0984" }
+sc-rpc = { version = "0.1.0", git = "https://github.com/zxcloli666/SoundCloud-Core", rev = "0e51d4fa6d555e70d5497a84f054d437f0be0984" }
+base64 = "0.22.1"
+bytes = { version = "1.12.1", features = ["serde"] }
+futures-util = "0.3.34"
+hex = "0.4.3"
+http = "1.5.0"
+http-body-util = "0.1.5"
+percent-encoding = "2.3.2"
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10.9"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["rt", "net", "io-util", "fs", "time", "sync"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"], optional = true }
+tower = { version = "0.5.3", default-features = false, features = ["util"] }
+tower-http = { version = "0.6.11", default-features = false, features = ["decompression-br", "decompression-deflate", "decompression-gzip", "decompression-zstd"] }
+tracing = "0.1.44"
+ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
+url = "2.5.9"
+uuid = { version = "1.28.0", features = ["v4"] }
+wreq = { version = "0.16.4", features = ["json", "query", "stream", "gzip", "brotli", "deflate", "zstd", "charset", "socks", "multipart"] }
+
+[dev-dependencies]
+if-addrs = "0.15.0"
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+tempfile = "3.27.0"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "test-util"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2.191"

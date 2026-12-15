@@ -10,7 +10,6 @@
     <string name="wave_empty">Your Wave is empty for now - listen to something first</string>
     <string name="error_network">Network error. Check your connection.</string>
     <string name="error_server_busy">The server is busy right now. Try again in a minute.</string>
-    <string name="preview_only">Only a preview of this track is available right now</string>
     <string name="offline_mode_on">Offline mode is on</string>
     <string name="storage_status_title">Track storage (S3)</string>
     <string name="storage_status_hint">Track storage. If it is down, tracks will not load.</string>
@@ -887,4 +886,26 @@
     <string name="presence_downloading">Downloading module · %1$d%%</string>
     <string name="presence_checking">Verifying module…</string>
     <string name="presence_module_failed">Could not start the Discord module</string>
+    <string name="support_issue_what">What happened</string>
+    <string name="support_issue_steps">Steps to reproduce</string>
+    <string name="support_issue_diagnostics">Diagnostics</string>
+    <string name="support_issue_endpoint">Endpoint / host</string>
+    <string name="support_issue_client">Client</string>
+    <string name="recap_title">Your %1$d recap</string>
+    <string name="recap_intro">Your year in sound</string>
+    <string name="recap_minutes">Minutes of music</string>
+    <string name="recap_days">Nonstop listening · %1$d d</string>
+    <string name="recap_artist">Your top artist</string>
+    <string name="recap_night">Night owl</string>
+    <string name="recap_morning">Early bird</string>
+    <string name="recap_day">Daytime listener</string>
+    <string name="recap_evening">Evening listener</string>
+    <string name="recap_share">%1$d%% of your plays</string>
+    <string name="recap_peak">Peak day · %1$s    Peak hour · %2$d:00</string>
+    <string name="recap_outro">See you in %1$d</string>
+    <string name="recap_again">From the start</string>
+    <string name="recap_empty">Listen to more music to unlock your recap</string>
+    <string name="recap_next">Next</string>
+    <string name="recap_gift">Gift Star</string>
+    <string name="recap_get_star">Get Star</string>
 </resources>

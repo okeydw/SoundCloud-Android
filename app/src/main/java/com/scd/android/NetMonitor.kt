@@ -36,26 +36,25 @@ object NetMonitor {
 
     fun isOnline(context: Context): Boolean {
         if (Prefs.offline) return false
-        return hasTransport(context)
+        return hasTransport(context) || Health.relayConfirmed
     }
 
     const val PROBE_HEADER = "x-scd-probe"
+    private val cacheOnly = CacheControl.Builder().onlyIfCached().maxStale(30, TimeUnit.DAYS).build()
 
-    fun offlineInterceptor(context: Context) = Interceptor { chain ->
-        var request = chain.request()
+    fun offlineInterceptor(context: Context) = offlineInterceptor { isOnline(context) }
+
+    internal fun offlineInterceptor(online: () -> Boolean) = Interceptor { chain ->
+        val request = chain.request()
         if (request.header(PROBE_HEADER) != null) {
             return@Interceptor chain.proceed(request.newBuilder().removeHeader(PROBE_HEADER).build())
         }
-        if (!isOnline(context)) {
-            request = request.newBuilder()
-                .cacheControl(
-                    CacheControl.Builder()
-                        .onlyIfCached()
-                        .maxStale(30, TimeUnit.DAYS)
-                        .build()
-                )
-                .build()
+        if (!online()) return@Interceptor chain.proceed(request.newBuilder().cacheControl(cacheOnly).build())
+        try {
+            chain.proceed(request)
+        } catch (error: java.io.IOException) {
+            if (request.method != "GET" || request.cacheControl.onlyIfCached || chain.call().isCanceled() || online()) throw error
+            chain.proceed(request.newBuilder().cacheControl(cacheOnly).build())
         }
-        chain.proceed(request)
     }
 }

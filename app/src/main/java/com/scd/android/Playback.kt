@@ -132,7 +132,9 @@ object Playback {
         extendJob?.cancel()
         NowPlaying.autoContinue = false
         LocalRadio.stopTrackRadio()
-        p.setMediaItems(listOf(track.toMediaItem()), 0, 0)
+        val item = track.toMediaItem()
+        Logs.add("player", "open link ${track.urn} via ${item.localConfiguration?.uri?.scheme}")
+        p.setMediaItems(listOf(item), 0, 0)
         p.prepare()
         p.play()
         true

@@ -1,4 +1,5 @@
 -keep interface com.scd.android.PresenceEngine { *; }
+-keep class com.scd.android.NativeCoreBindings { *; }
 -keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
 
 -keepclassmembers class kotlinx.serialization.json.** { *** Companion; }

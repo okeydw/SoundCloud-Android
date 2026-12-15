@@ -339,6 +339,7 @@ fun StatsDetail() {
     val tops = remember(s) { s?.topTracks.orEmpty().map { it.asTrack() } }
     GlassList {
         item(key = "top") { ScreenTop(stringResource(R.string.stats_title), onBack = { nav.pop() }) }
+        item(key = "year-recap") { YearRecapEntry() }
         item(key = "periods") {
             SegmentDock(
                 labels = STATS_PERIODS.map { statsPeriodLabel(it) },

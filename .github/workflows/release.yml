@@ -13,6 +13,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: SoundCloud Core toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build clang libclang-dev
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup target add --toolchain 1.99.1 aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+          sdkmanager 'ndk;30.0.15729638' 'cmake;4.1.2'
+          cargo +1.99.1 test --locked --manifest-path native/core/Cargo.toml --lib
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

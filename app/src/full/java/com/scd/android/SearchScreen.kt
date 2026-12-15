@@ -465,7 +465,7 @@ private fun WallTile(track: Track, size: Dp, hero: Boolean, time: State<Float>?,
             .then(if (current) Modifier.shadow(22.dp, shape, clip = false, ambientColor = p.accent, spotColor = p.accent) else Modifier)
             .pressable(onClick = onClick),
     ) {
-        Artwork(track.artModel(if (hero) "t500x500" else "t250x250"), Modifier.matchParentSize(), corner = corner)
+        Artwork(track.visibleArtModel(if (hero) "t500x500" else "t250x250"), Modifier.matchParentSize(), corner = corner)
         if (hero) {
             Box(
                 Modifier

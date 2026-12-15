@@ -166,7 +166,7 @@ fun WaveFeed(
                 ) {
                     if (track.artwork_url != null) {
                         AsyncImage(
-                            model = track.artModel("t500x500"),
+                            model = track.visibleArtModel("t500x500"),
                             contentDescription = null,
                             modifier = Modifier.matchParentSize(),
                             contentScale = ContentScale.Crop,

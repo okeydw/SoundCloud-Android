@@ -34,9 +34,11 @@ internal class AndroidRelayWire(private val cancelled: () -> Boolean = { false }
 }
 
 internal object AndroidProRelay : Interceptor {
+    class Probe(val node: String)
+
     override fun intercept(chain: Interceptor.Chain): Response {
         var request = chain.request()
-        val node = Endpoints.relayMode
+        val node = request.tag(Probe::class.java)?.node ?: Endpoints.activeNode
         if (node !in ProRelay.nodes || request.cacheControl.onlyIfCached || ProRelay.target(request.url.toString()) == null)
             return chain.proceed(request)
         val wire = AndroidRelayWire { chain.call().isCanceled() }

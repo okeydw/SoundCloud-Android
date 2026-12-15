@@ -1,6 +1,6 @@
 <p align="center">
 <a href="../../README.md"><img src="https://img.shields.io/badge/RU-777777?style=flat-square" alt="Русский"/></a>
-<a href="README.en.md"><img src="https://img.shields.io/badge/EN-0048FF?style=flat-square" alt="English"/></a>
+<a href="README.en.md"><img src="https://img.shields.io/badge/EN-FF5500?style=flat-square" alt="English"/></a>
 <a href="README.be.md"><img src="https://img.shields.io/badge/BE-777777?style=flat-square" alt="Беларуская"/></a>
 <a href="README.zh.md"><img src="https://img.shields.io/badge/ZH-777777?style=flat-square" alt="中文"/></a>
 <a href="README.de.md"><img src="https://img.shields.io/badge/DE-777777?style=flat-square" alt="Deutsch"/></a>
@@ -21,26 +21,26 @@
 <p align="center">
 <b>[<a href="https://github.com/zxcloli666/SoundCloud-Desktop">Desktop version</a>] · [<a href="https://github.com/okeydw/SoundCloud-iOS">iOS version</a>]</b><br>
 <b>Unofficial SoundCloud client for Android</b><br>
-No ads · No captcha · No censorship
+Wave · Playlists · Offline music
 </p>
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=for-the-badge&logo=github&color=0048FF&label=VERSION" alt="Version"/>
+<img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=for-the-badge&logo=github&color=FF5500&label=VERSION" alt="Version"/>
 </a>
 
 <a href="https://github.com/okeydw/SoundCloud-Android/releases">
-<img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=for-the-badge&logo=github&color=0048FF&label=Downloads" alt="Downloads"/>
+<img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=for-the-badge&logo=github&color=FF5500&label=Downloads" alt="Downloads"/>
 </a>
 
 <a href="../../LICENSE">
-<img src="https://img.shields.io/badge/License-MIT-0048FF?style=for-the-badge" alt="License"/>
+<img src="https://img.shields.io/badge/License-MIT-FF5500?style=for-the-badge" alt="License"/>
 </a>
 </p>
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/badge/Download_APK-0048FF?style=for-the-badge&logo=android&logoColor=white" alt="Download APK"/>
+<img src="https://img.shields.io/badge/Download_APK-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Download APK"/>
 </a>
 </p>
 
@@ -122,7 +122,7 @@ Turn on clips to play a music video in place of the artwork or behind the player
 
 Written in **Kotlin + Jetpack Compose + Media3**, it runs natively and uses minimal resources.
 
-The client ships in two versions with the same features, only the look differs:
+Full and Lite can be installed side by side.
 
 > `SoundCloud Full` - Glass design in the style of the desktop version, for those who love the shiny stuff and have powerful phones.
 
@@ -162,11 +162,13 @@ Next comes sign-in, either through SoundCloud or with a QR code from the Desktop
 ### Music
 
 - **Wave and recommendations** - our own recommendation system based on your likes and listening history
+- Storage settings include crossfade, volume normalization and silence skipping. Synced lyrics can highlight words or whole lines. YouTube downloads save available subtitles.
+- **[Discord Rich Presence](https://github.com/okeydw/SoundCloud-Android/pkgs/container/soundcloud-android-discord)** - Both editions download the module for your device when you first enable it in Account settings.
 - **Search** - tracks, artists, playlists, albums and vibe search (a neural network picks tracks based on context)
 - **Player** - shuffle, repeat, queue, lyrics, likes and dislikes. Tap the artist name in the expanded player to open their profile. In track lists, tapping the name plays the track.
 - **Equalizer** - ready-made presets and your own custom preset
 - **Playlists** - your own local playlists synced to SoundCloud, public or private, track order changes by drag and drop and is saved
-- **Sorting and liked-track order** - a compact sorting icon above tracks in the Me categories: title, artist, duration and other fields. Use “Change order” to move liked tracks manually; the order is saved on the device and used for playback. Playlists have no sorting control.
+- **Sorting and liked-track order** - a compact sorting icon above tracks in the Me categories: title, artist, duration and other fields. Use “Change order” to move liked tracks manually; the order is saved on the device and used for playback. Sorting by likes puts superlikes first, then likes, then all other tracks. Pin playlists from the ⋮ menu.
 - **History and stats** - listening time, top tracks and artists, charts by day and by hour
 - **Profiles** - follow and unfollow, links from the SoundCloud profile
 - **SoundCloud Auto (beta)** - scenarios for connecting to Bluetooth devices
@@ -178,7 +180,7 @@ Next comes sign-in, either through SoundCloud or with a QR code from the Desktop
 - Manual cache limit and cache reset time
 - Shared downloads and playlists between Full and Lite if both are installed (beta, works selectively)
 
-### Import (beta)
+### Import
 
 - **YouTube / YouTube Music** - likes, playlists and albums through a Google account
 - **Yandex Music** - likes, playlists and albums by token
@@ -189,12 +191,14 @@ Next comes sign-in, either through SoundCloud or with a QR code from the Desktop
 > Important!!! We search for similar tracks, we do not import the audio itself
 > (but this lets you get around censorship, fck censor)
 
+Spotify and Yandex Music imports match tracks on SoundCloud by title and artist. For YouTube, choose the original recording or a SoundCloud match. YouTube originals stay in the local library.
+
 ---
 
 ## Feedback
 Community: [Discord](https://discord.gg/Au3ebtfYu3)
 
-Found a bug or have an idea? The easiest way is "Settings -> About -> Support": open an issue on GitHub or a ticket in Discord, the device info is filled in automatically. You can also [open an issue](https://github.com/okeydw/SoundCloud-Android/issues/new/choose) manually and attach the logs: "Settings -> Logs -> Share".
+Export diagnostics from Settings → About and attach them to your bug report. [GitHub Issues](https://github.com/okeydw/SoundCloud-Android/issues/new) · [Troubleshooting](https://docs.getsoundcloud.app/fix/errors) · [Telegram](https://t.me/soundcloud_desktop)
 
 ---
 
@@ -210,9 +214,9 @@ Found a bug or have an idea? The easiest way is "Settings -> About -> Support": 
 | Camera | CameraX + ML Kit (QR scanner in Full), ZXing |
 | Storage | SharedPreferences (settings, session), JSON indexes for downloads and playlists |
 
-Backend: [SoundCloud-Backend](https://github.com/zxcloli666/SoundCloud-Backend).
+[Network diagnostics](../../app/src/main/java/com/scd/android/NodeDiagnostics.kt)
 
-Host status is [here](https://status.soundcloud-desktop.fun/)
+Check relay availability and latency in Settings → Account → Network.
 
 **Compatibility:** `minSdk 26` (Android 8.0), `targetSdk 35`, `compileSdk 35`.
 
@@ -246,14 +250,23 @@ The full list of changes is in [CHANGELOG.md](../CHANGELOG.en.md).
 | Domain | Purpose |
 |---|---|
 | `api.scnative.dev`, `api-star.scnative.dev` | API |
+| `auth.scnative.dev` | Authentication and extended access |
 | `stream.scnative.dev`, `stream-star.scnative.dev` | audio |
-| `storage.scnative.dev`, `storage-star.scnative.dev`, `s3.scnative.dev` | track storage |
+| `storage.scnative.dev`, `storage-star.scnative.dev` | track storage |
 | `images.scnative.dev` | covers |
 | `pay.scnative.dev` | STAR payment |
-| `health.scnative.dev` | connection check |
-| `call-*.scnative.dev` | "User network" |
-| `*.relay.scnative.dev` | backup routes |
+| `health.scnative.dev/topology`, `health.r1.relay.scnative.dev/topology`, `health.r2.relay.scnative.dev/topology` | Relay discovery |
+| `s3.scnative.dev/healthz`, `s3.rN.relay.scnative.dev/healthz` | S3 availability |
+| `call-1.scnative.dev`, `call-2.scnative.dev` | "User network" |
+| `<service>.rN.relay.scnative.dev` | Relay discovery (r1, r2, r3, r4, ...) |
+| `p1.pro.scnative.dev`, `p2.pro.scnative.dev` | backup routes |
 | `soundcloud.com`, `api-v2.soundcloud.com`, `*.sndcdn.com` | direct track download from SoundCloud |
+
+**Rust crates**
+
+`sc-api` sends API requests, `sc-net` selects a relay, and `sc-store` stores pages of likes and listening history on the device.
+
+At build time, Cargo fetches source code from [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core/tree/0e51d4fa6d555e70d5497a84f054d437f0be0984), reads the dependency index at `index.crates.io` and downloads archives from `static.crates.io`.
 
 QR sign-in protocol: [qr-link-protocol.md](https://github.com/zxcloli666/SoundCloud-Desktop/blob/main/docs/qr-link-protocol.md) in the desktop repository.
 
@@ -278,7 +291,7 @@ _SoundCloud is a trademark of SoundCloud Ltd. This app is not affiliated with So
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/badge/Download_SoundCloud_Android-0048FF?style=for-the-badge&logo=android&logoColor=white" alt="Download SoundCloud Android"/>
+<img src="https://img.shields.io/badge/Download_SoundCloud_Android-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Download SoundCloud Android"/>
 </a>
 </p>
 

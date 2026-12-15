@@ -73,7 +73,7 @@ fun MeScreen(offline: Boolean, onSignOut: () -> Unit, guest: Boolean) {
     var confirmClear by remember { mutableStateOf(false) }
     var reorderLikes by remember { mutableStateOf<List<Track>?>(null) }
 
-    LaunchedEffect(guest, offline) { if (!guest) Library.refreshProfile(offline) }
+
     LaunchedEffect(guest) { if (!guest && Library.soundprint.isEmpty()) Library.loadSoundprint() }
     var playlistsPending by remember { mutableStateOf(false) }
     LaunchedEffect(tab, guest, offline) {
@@ -116,10 +116,13 @@ fun MeScreen(offline: Boolean, onSignOut: () -> Unit, guest: Boolean) {
     val list = when (tab) {
         MeTab.Offline -> offlineTracks
         MeTab.Playlists -> emptyList()
-        else -> {
-            val rows = if (pager.hasMore || (pager.loading && pager.items.isEmpty())) (pager.items + cachedRows).distinctBy { it.urn } else pager.items
-            if (tab == MeTab.Likes) Likes.visible(rows) else rows
+        MeTab.Likes -> {
+            val rows = remember(pager.items, cachedRows, offlineTracks, Likes.urns) {
+                Library.likedRows(pager.items, cachedRows, offlineTracks, Likes.urns)
+            }
+            Likes.visible(rows)
         }
+        MeTab.History -> if (pager.hasMore || (pager.loading && pager.items.isEmpty())) (pager.items + cachedRows).distinctBy { it.urn } else pager.items
     }
 
     fun arranged(tracks: List<Track>): List<Track> = sorting.tracks(
@@ -324,7 +327,7 @@ private fun MeHero(guest: Boolean, aura: List<Color>, customAura: Boolean, onPla
                             .background(Brush.linearGradient(listOf(p.accent, aura.last()))),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val avatar = Prefs.avatarUrl
+                        val avatar = LocalProfileAvatar.current
                         if (avatar != null && !guest) {
                             AsyncImage(
                                 model = Api.artworkUrl(avatar, "t300x300"),

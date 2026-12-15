@@ -62,42 +62,50 @@ object HlsDownload {
         return false
     }
 
-    private fun variant(text: String, base: String): String? {
-        if (!text.contains("#EXT-X-STREAM-INF")) return null
-        var best: String? = null
-        var bestRate = -1L
-        var rate = -1L
-        var pending = false
+    private fun variants(text: String, base: String): List<String> {
+        val entries = mutableListOf<Pair<Long, String>>()
+        var rate: Long? = null
         for (raw in text.lineSequence()) {
             val line = raw.trim()
             if (line.startsWith("#EXT-X-STREAM-INF")) {
-                rate = Regex("BANDWIDTH=(\\d+)").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-                pending = true
+                rate = Regex("(?:[:,])BANDWIDTH=(\\d+)").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
                 continue
             }
-            if (pending && line.isNotEmpty() && !line.startsWith("#")) {
-                if (rate > bestRate) {
-                    bestRate = rate
-                    best = resolve(base, line)
-                }
-                pending = false
+            if (rate != null && line.isNotEmpty() && !line.startsWith("#")) {
+                entries.add(rate to resolve(base, line))
+                rate = null
             }
         }
-        return best
+        return entries.sortedByDescending { it.first }.map { it.second }.distinct()
     }
 
-    private fun playlist(client: OkHttpClient, manifestUrl: String): Playlist {
+    private fun fullPlaylist(text: String, url: String, expectedMs: Long): Playlist {
+        val playlist = parse(text, url)
+        if (playlist.segments.isEmpty()) throw IOException("hls: no segments")
+        val duration = playlist.durationMs
+        if (duration != null && expectedMs > 0L && duration + maxOf(4_000L, expectedMs / 25) < expectedMs) {
+            throw IOException("hls: short ${duration / 1000}s of ${expectedMs / 1000}s")
+        }
+        return playlist
+    }
+
+    private fun playlist(client: OkHttpClient, manifestUrl: String, expectedMs: Long): Playlist {
         val text = get(client, manifestUrl).decodeToString()
-        val media = variant(text, manifestUrl) ?: return parse(text, manifestUrl)
-        return parse(get(client, media).decodeToString(), media)
+        val variants = variants(text, manifestUrl)
+        if (variants.isEmpty()) return fullPlaylist(text, manifestUrl, expectedMs)
+        for ((index, url) in variants.withIndex()) {
+            try {
+                return fullPlaylist(get(client, url).decodeToString(), url, expectedMs)
+            } catch (e: IOException) {
+                if (index == variants.lastIndex || Thread.currentThread().isInterrupted ||
+                    (e is java.io.InterruptedIOException && e !is java.net.SocketTimeoutException)) throw e
+            }
+        }
+        throw IOException("hls: no playable variant")
     }
 
     fun writeTo(client: OkHttpClient, manifestUrl: String, target: File, expectedMs: Long = 0L) {
-        val (init, segments, duration) = playlist(client, manifestUrl)
-        if (segments.isEmpty()) throw IOException("hls: no segments")
-        if (duration != null && expectedMs > 45_000L && duration + maxOf(4_000L, expectedMs / 25) < expectedMs) {
-            throw IOException("hls: short ${duration / 1000}s of ${expectedMs / 1000}s")
-        }
+        val (init, segments) = playlist(client, manifestUrl, expectedMs)
         target.parentFile?.mkdirs()
         try {
             target.outputStream().buffered().use { out ->

@@ -25,8 +25,8 @@ internal object QueuedTracks {
 
 fun Track.toMediaItem(): MediaItem {
     QueuedTracks.put(this)
-    val uri = if (Downloads.isDownloaded(urn)) downloadUri(urn) else Api.streamUrl(urn).toUri()
     val gp = goPlus
+    val uri = if (Downloads.isDownloaded(urn)) downloadUri(urn) else Api.streamUrl(urn, goPlus = gp).toUri()
     if (gp) ScDataSource.markGoPlus(urn)
     ScDataSource.noteStorageQuality(urn, scdMeta?.storage_quality)
     val durationMs = displayDuration
@@ -192,9 +192,7 @@ internal fun Track.playerArtworkUri(queued: Uri? = null): Uri? {
 }
 
 fun Track.artModel(size: String = "t500x500"): Any? =
-    Downloads.artPathOrNull(urn)?.let { File(it) } ?: if (urn.startsWith("youtube:tracks:")) {
-        artwork_url?.takeIf { it.startsWith("https://") } ?: VideoCovers.thumbnails(this).lastOrNull()
-    } else Api.artworkUrl(artwork_url, size)
+    Downloads.artPathOrNull(urn)?.let { File(it) } ?: VideoCovers.displayUrl(this, size)
 
 fun isNewerVersion(latest: String, current: String): Boolean {
     fun parts(s: String) = s.trimStart('v', 'V').split('.', '-', '+').mapNotNull { it.toIntOrNull() }

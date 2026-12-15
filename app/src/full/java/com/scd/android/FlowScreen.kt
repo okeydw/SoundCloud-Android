@@ -168,7 +168,7 @@ private fun Masthead() {
                     .border(1.dp, p.accent.copy(alpha = 0.6f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                val avatar = Prefs.avatarUrl
+                val avatar = LocalProfileAvatar.current
                 if (avatar != null) {
                     AsyncImage(
                         model = Api.artworkUrl(avatar, "t120x120"),
@@ -252,7 +252,7 @@ private fun EstuaryDeck(onOpenWave: () -> Unit) {
     val urn = if (playingWave) NowPlaying.urn else head?.urn
     val title = if (playingWave) NowPlaying.title else head?.displayTitle
     val artist = if (playingWave) NowPlaying.artist else head?.displayArtist
-    val art: Any? = if (playingWave) NowPlaying.artworkUri else head?.artModel("t250x250")
+    val art: Any? = if (playingWave) NowPlaying.artworkUri else head?.visibleArtModel("t250x250")
     val genre = (if (playingWave) NowPlaying.genre else head?.genre)?.takeIf { it.isNotBlank() }
     val samples = rememberWaveSamples(urn, if (playingWave) NowPlaying.waveformUrl else head?.waveform_url, 64)
     val duration = if (playingWave) NowPlaying.duration else head?.displayDuration ?: 0L

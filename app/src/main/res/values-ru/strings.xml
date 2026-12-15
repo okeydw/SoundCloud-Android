@@ -9,7 +9,6 @@
     <string name="wave_empty">Волна пока пустая - послушай что-нибудь</string>
     <string name="error_network">Ошибка сети. Проверь соединение.</string>
     <string name="error_server_busy">Сервер сейчас перегружен. Попробуй через минуту.</string>
-    <string name="preview_only">Сейчас доступно только превью этого трека</string>
     <string name="offline_mode_on">Включён автономный режим</string>
     <string name="storage_status_title">Хранилище треков (S3)</string>
     <string name="storage_status_hint">Хранилище треков, если оно не работает, то треки грузить не будет.</string>
@@ -886,4 +885,26 @@
     <string name="presence_downloading">Загрузка модуля · %1$d%%</string>
     <string name="presence_checking">Проверяем модуль…</string>
     <string name="presence_module_failed">Не удалось запустить модуль Discord</string>
+    <string name="support_issue_what">Что случилось</string>
+    <string name="support_issue_steps">Как повторить</string>
+    <string name="support_issue_diagnostics">Диагностика</string>
+    <string name="support_issue_endpoint">Эндпоинт / хост</string>
+    <string name="support_issue_client">Клиент</string>
+    <string name="recap_title">Итоги %1$d</string>
+    <string name="recap_intro">Твой год в звуке</string>
+    <string name="recap_minutes">Минут музыки</string>
+    <string name="recap_days">Без перерыва · %1$d дн.</string>
+    <string name="recap_artist">Твой главный артист</string>
+    <string name="recap_night">Ночная сова</string>
+    <string name="recap_morning">Ранняя пташка</string>
+    <string name="recap_day">Дневной слушатель</string>
+    <string name="recap_evening">Вечерний слушатель</string>
+    <string name="recap_share">%1$d%% прослушиваний</string>
+    <string name="recap_peak">Любимый день · %1$s    Пиковый час · %2$d:00</string>
+    <string name="recap_outro">Увидимся в %1$d</string>
+    <string name="recap_again">С начала</string>
+    <string name="recap_empty">Для итогов пока мало прослушиваний</string>
+    <string name="recap_next">Дальше</string>
+    <string name="recap_gift">Подарить Star</string>
+    <string name="recap_get_star">Получить Star</string>
 </resources>

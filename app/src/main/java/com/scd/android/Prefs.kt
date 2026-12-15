@@ -664,6 +664,26 @@ object Prefs {
         sp.edit().putString("audio_measure_v1_$key", value).apply()
     }
 
+    fun lastRecapYear(account: String) = sp.getInt("recap_year_$account", 0)
+
+    fun readRecap(account: String, year: Int): ListeningStats? {
+        if (lastRecapYear(account) != year) return null
+        val data = sp.getString("recap_data_$account", null) ?: return null
+        return runCatching { kotlinx.serialization.json.Json.decodeFromString(ListeningStats.serializer(), data) }.getOrNull()
+    }
+
+    fun cacheRecap(account: String, year: Int, stats: ListeningStats) {
+        val summary = stats.copy(previous = null, timeline = emptyList(), topTracks = stats.topTracks.take(5), topArtists = stats.topArtists.take(1))
+        val data = kotlinx.serialization.json.Json.encodeToString(ListeningStats.serializer(), summary)
+        sp.edit().putString("recap_data_$account", data).putInt("recap_year_$account", year).apply()
+    }
+
+    fun hasSeenRecap(account: String, year: Int) = sp.getInt("recap_seen_$account", 0) == year
+
+    fun markRecapSeen(account: String, year: Int) {
+        sp.edit().putInt("recap_seen_$account", year).apply()
+    }
+
     fun profileLink(urn: String) = sp.getString("profile_link_$urn", null)
     fun saveProfileLink(urn: String, link: String?) {
         if (link?.startsWith("https://soundcloud.com/") == true) {
@@ -807,6 +827,7 @@ object Prefs {
     fun setOfflineMode(value: Boolean) {
         offline = value
         offlineManual = value
+        Health.kick()
         sp.edit().putBoolean("offline", value).putBoolean("offline_manual", value).apply()
     }
 
@@ -818,6 +839,7 @@ object Prefs {
 
     fun changeAutoOffline(value: Boolean) {
         autoOffline = value
+        Health.kick()
         sp.edit().putBoolean("auto_offline", value).apply()
     }
 }

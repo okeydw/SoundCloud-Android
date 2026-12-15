@@ -111,7 +111,7 @@ fun TileGrid(
                     .clickable { onPlay(track) },
             ) {
                 AsyncImage(
-                    model = track.artModel("t250x250"),
+                    model = track.visibleArtModel("t250x250"),
                     contentDescription = null,
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
@@ -433,7 +433,7 @@ fun TrackRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box {
-            TrackArtwork(track.artModel("t120x120"), 52.dp)
+            TrackArtwork(track.visibleArtModel("t120x120"), 52.dp)
             if (dimmed && !track.unavailable) {
                 Box(
                     Modifier

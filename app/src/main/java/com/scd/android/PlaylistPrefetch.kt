@@ -37,7 +37,9 @@ object PlaylistPrefetch {
             }
             for (pl in likedPlaylists()) {
                 if (Prefs.offline) break
-                if (LocalPlaylists.owns(pl.urn) || PlaylistSnapshots.isFresh(pl.urn, STALE_MS)) continue
+                if (LocalPlaylists.owns(pl.urn)) continue
+                PlaylistArt.request(pl, background = true)
+                if (PlaylistSnapshots.isFresh(pl.urn, STALE_MS)) continue
                 if (attempt { save(pl.urn) }) liked++
                 delay(250)
             }

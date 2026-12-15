@@ -1,8 +1,8 @@
 package com.scd.android
 
 import android.content.Context
-import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.net.toUri
@@ -10,15 +10,15 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class PlayerBrain(
     private val context: Context,
     private val player: PlaybackDecks,
@@ -30,11 +30,12 @@ internal class PlayerBrain(
     private var resumeRetries = 0
     private var skipped = 0
     private var outputRetried = false
-    private var hqTimeout: Job? = null
 
     private var curUrn: String? = null
     private var curPos = 0L
     private var positionJob: Job? = null
+    private var bufferingUrn by mutableStateOf<String?>(null)
+    private var downloadSwitchJob: Job? = null
     private var fillJob: Job? = null
     private var fadeJob: Job? = null
     private var sleepJob: Job? = null
@@ -101,6 +102,7 @@ internal class PlayerBrain(
     private fun playableFile(urn: String): java.io.File? =
         Downloads.fileFor(urn).takeIf { urn !in localFailed && Downloads.isDownloaded(urn) && Downloads.looksLikeAudio(it) }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun start() {
         Downloads.onFileMoved = { urn, old, new ->
             val current = player.currentMediaItemIndex
@@ -114,6 +116,17 @@ internal class PlayerBrain(
             }
         }
         player.addListener(this)
+        bufferingUrn = waitingStreamUrn()
+        downloadSwitchJob = scope.launch(Dispatchers.Main) {
+            snapshotFlow { bufferingUrn?.takeIf(Downloads::isDownloaded) }.collectLatest { urn ->
+                if (urn == null) return@collectLatest
+                val file = withContext(Dispatchers.IO) { playableFile(urn) } ?: return@collectLatest
+                if (waitingStreamUrn() == urn && urn !in localFailed) {
+                    Logs.add("player", "buffering $urn → downloaded file")
+                    swapLocal(urn, file, player.currentPosition)
+                }
+            }
+        }
         scope.launch(Dispatchers.Main) {
             snapshotFlow { Prefs.normalizeVolume || Prefs.skipEdgeSilence }.collect { analyzeCurrent() }
         }
@@ -206,7 +219,7 @@ internal class PlayerBrain(
 
     fun stop() {
         analysis?.cancel()
-        hqTimeout?.cancel()
+        downloadSwitchJob?.cancel()
         overlap.reset()
         Downloads.onFileMoved = null
         alternativeJob?.cancel()
@@ -257,6 +270,19 @@ internal class PlayerBrain(
         Logs.add("audio", "playback suppressed: $reason")
     }
 
+    private fun waitingStreamUrn(): String? {
+        val item = player.currentMediaItem ?: return null
+        val scheme = item.localConfiguration?.uri?.scheme
+        return item.mediaId.takeIf { PlayerRecovery.waitingForStream(player.playWhenReady, player.playbackState, scheme) }
+    }
+
+    override fun onEvents(player: Player, events: Player.Events) {
+        if (events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED,
+                Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_TIMELINE_CHANGED)) {
+            bufferingUrn = waitingStreamUrn()
+        }
+    }
+
     override fun onPlaybackStateChanged(playbackState: Int) {
         if (playbackState == Player.STATE_ENDED && SleepTimer.endOfTrack) SleepTimer.cancel()
         if (playbackState == Player.STATE_READY) {
@@ -291,7 +317,7 @@ internal class PlayerBrain(
         curUrn = mediaItem?.mediaId
         if (prevUrn != curUrn) analyzeCurrent()
         if (prevUrn != curUrn) {
-            hqTimeout?.cancel()
+            if (prevUrn != null && snippetHandled.remove(prevUrn)) ScDataSource.forceHq(prevUrn, false)
             outputRetried = false
         }
         curPos = 0L
@@ -452,8 +478,12 @@ internal class PlayerBrain(
             return
         }
 
+        if (noSource) recoverMissingSource(item, error) else failPlayback(error)
+    }
+
+    private fun recoverMissingSource(item: MediaItem?, error: PlaybackException) {
         val track = item?.toTrackOrNull()
-        if (noSource && track != null && !Prefs.offline && Together.room == null &&
+        if (track != null && !Prefs.offline && Together.room == null &&
             isScUrn(track.urn) && track.urn !in alternativeTried && AlternativeUpload.query(track) != null
         ) {
             if (alternativeTried.size > 300) alternativeTried.clear()
@@ -569,7 +599,10 @@ internal class PlayerBrain(
         val expected = maxOf(item.mediaMetadata.extras?.getLong("duration") ?: 0L, DurationCache.get(urn))
         val actual = player.duration
         if (actual <= 0L || actual == C.TIME_UNSET) return
-        if (!ScDataSource.isSnippetLength(actual)) return
+        if (!ScDataSource.isSnippetLength(actual)) {
+            previewUrns.remove(urn)
+            return
+        }
         if (!checked) {
             snippetCheckJob?.cancel()
             snippetCheckJob = scope.launch(Dispatchers.Main) {
@@ -636,39 +669,35 @@ internal class PlayerBrain(
             return
         }
         val goPlus = item.mediaMetadata.extras?.getBoolean("go_plus") == true
-        if (expected > 45_000L) {
-            if (actual >= expected - 5_000L) return
-        } else if (!goPlus) {
+        val track = QueuedTracks.get(urn)
+        val markedPreview = track?.access == "preview" || track?.policy == "SNIP"
+        if (expected - actual <= 5_000L && (!markedPreview || (track?.full_duration ?: 0L) > 0L)) {
+            previewUrns.remove(urn)
             return
         }
 
-        if (urn in snippetHandled) {
-            if (previewUrns.add(urn)) {
-                Logs.add("player", "only a ${actual / 1000}s preview of ${expected / 1000}s is available, not keeping it cached")
-                android.widget.Toast.makeText(context, context.getString(R.string.preview_only), android.widget.Toast.LENGTH_SHORT).show()
-            }
-            return
-        }
-        snippetHandled.add(urn)
-        Logs.add("player", "snippet ${actual / 1000}s vs ${expected / 1000}s → retry via hq")
-        ScDataSource.forceHq(urn, true)
-        ScDataSource.invalidate(urn)
         val index = player.currentMediaItemIndex
-        val hqItem = item.buildUpon().setUri(Api.streamUrl(urn, hq = true)).build()
-        player.replaceMediaItem(index, hqItem)
-        player.prepare()
-
-        hqTimeout?.cancel()
-        hqTimeout = scope.launch(Dispatchers.Main) {
-            delay(30_000)
-            if (player.currentMediaItem == hqItem && player.currentMediaItemIndex == index &&
-                PlayerRecovery.waitingForAudio(player.playWhenReady, player.playbackState)
-            ) {
-                Logs.add("player", "hq retry timed out → back to normal path")
-                ScDataSource.forceHq(urn, false)
-                val i = player.currentMediaItemIndex
-                player.replaceMediaItem(i, hqItem.buildUpon().setUri(Api.streamUrl(urn)).build())
+        if (Prefs.offline) return
+        previewUrns.add(urn)
+        player.stop()
+        player.seekTo(index, 0)
+        ScDataSource.blameSource(urn)
+        val retry = snippetHandled.add(urn)
+        val session = Api.sessionId
+        snippetCheckJob = scope.launch(Dispatchers.Main) {
+            withContext(Dispatchers.IO) { ScDataSource.invalidateNow(urn) }
+            if (player.currentMediaItem != item || player.currentMediaItemIndex != index ||
+                session != Api.sessionId || Prefs.offline) return@launch
+            if (retry) {
+                Logs.add("player", "snippet ${actual / 1000}s of ${expected / 1000}s → trying full sources")
+                ScDataSource.forceHq(urn, true)
+                val url = Api.streamUrl(urn, hq = true, goPlus = goPlus)
+                player.replaceMediaItem(index, item.buildUpon().setUri(url).build())
                 player.prepare()
+            } else {
+                if (player.playWhenReady) recoverMissingSource(item, PlaybackException(
+                    NoPlayableSourceException.MESSAGE, NoPlayableSourceException(), PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+                ))
             }
         }
     }

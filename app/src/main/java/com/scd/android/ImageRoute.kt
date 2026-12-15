@@ -27,7 +27,7 @@ object ImageRoute {
         return (live.take(MAX_PROXIES) + cooling.take(1)).map { "$it/?t=$encoded" } + target
     }
 
-    private fun failover(code: Int) = code == 403 || code == 408 || code == 429 || code >= 500
+    private fun failover(code: Int) = code == 403 || code == 404 || code == 408 || code == 429 || code >= 500
 
     fun proceed(chain: Interceptor.Chain): Response {
         val req = chain.request()
@@ -56,7 +56,7 @@ object ImageRoute {
                 if (res.isSuccessful && i > 0) report("served by ${if (direct) "sndcdn" else base(url).substringAfter("://")}")
                 return res
             }
-            if (!direct) {
+            if (!direct && res.code != 404) {
                 down[base(url)] = System.currentTimeMillis()
                 report("proxy HTTP ${res.code} @${base(url).substringAfter("://")}")
             }

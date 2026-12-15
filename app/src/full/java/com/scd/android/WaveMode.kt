@@ -106,7 +106,7 @@ fun WaveMode() {
     }
     val pager = rememberPagerState(initialPage = startPage, pageCount = { tracks.size })
     val current = tracks.getOrNull(pager.currentPage)
-    val art = current?.artModel("t500x500")
+    val art = current?.visibleArtModel("t500x500")
     val artColor = rememberArtColor(art)
 
     LaunchedEffect(NowPlaying.urn, tracks.size) {
@@ -254,7 +254,7 @@ private fun WavePage(track: Track, upcoming: List<Track>, previous: (() -> Unit)
                 upcoming.asReversed().forEachIndexed { i, n ->
                     val depth = upcoming.size - i
                     Artwork(
-                        n.artModel("t250x250"),
+                        n.visibleArtModel("t250x250"),
                         Modifier
                             .matchParentSize()
                             .graphicsLayer {
@@ -267,7 +267,7 @@ private fun WavePage(track: Track, upcoming: List<Track>, previous: (() -> Unit)
                         corner = 30.dp,
                     )
                 }
-                Artwork(track.artModel("t500x500"), Modifier.matchParentSize(), corner = 30.dp)
+                Artwork(track.visibleArtModel("t500x500"), Modifier.matchParentSize(), corner = 30.dp)
                 if (Prefs.streamTags || Prefs.streamDebug) {
                     Text(
                         qualityLabel(track.urn),

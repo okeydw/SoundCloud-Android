@@ -6,7 +6,7 @@
 <a href="README.de.md"><img src="https://img.shields.io/badge/DE-777777?style=flat-square" alt="Deutsch"/></a>
 <a href="README.fr.md"><img src="https://img.shields.io/badge/FR-777777?style=flat-square" alt="Français"/></a>
 <a href="README.es.md"><img src="https://img.shields.io/badge/ES-777777?style=flat-square" alt="Español"/></a>
-<a href="README.tr.md"><img src="https://img.shields.io/badge/TR-0048FF?style=flat-square" alt="Türkçe"/></a>
+<a href="README.tr.md"><img src="https://img.shields.io/badge/TR-FF5500?style=flat-square" alt="Türkçe"/></a>
 <a href="README.ko.md"><img src="https://img.shields.io/badge/KO-777777?style=flat-square" alt="한국어"/></a>
 </p>
 
@@ -21,26 +21,26 @@
 <p align="center">
 <b>[<a href="https://github.com/zxcloli666/SoundCloud-Desktop">Masaüstü sürümü</a>] · [<a href="https://github.com/okeydw/SoundCloud-iOS">iOS sürümü</a>]</b><br>
 <b>Android için resmi olmayan SoundCloud istemcisi</b><br>
-Reklamsız · Captcha yok · Sansür yok
+Dalga · Çalma listeleri · Çevrimdışı müzik
 </p>
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=for-the-badge&logo=github&color=0048FF&label=VERSION" alt="Version"/>
+<img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=for-the-badge&logo=github&color=FF5500&label=VERSION" alt="Version"/>
 </a>
 
 <a href="https://github.com/okeydw/SoundCloud-Android/releases">
-<img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=for-the-badge&logo=github&color=0048FF&label=Downloads" alt="Downloads"/>
+<img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=for-the-badge&logo=github&color=FF5500&label=Downloads" alt="Downloads"/>
 </a>
 
 <a href="../../LICENSE">
-<img src="https://img.shields.io/badge/License-MIT-0048FF?style=for-the-badge" alt="License"/>
+<img src="https://img.shields.io/badge/License-MIT-FF5500?style=for-the-badge" alt="License"/>
 </a>
 </p>
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/badge/APK_indir-0048FF?style=for-the-badge&logo=android&logoColor=white" alt="Download APK"/>
+<img src="https://img.shields.io/badge/APK_indir-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Download APK"/>
 </a>
 </p>
 
@@ -122,7 +122,7 @@ Klipleri açarak videoyu kapağın yerine veya oynatıcının arka planına al.
 
 **Kotlin + Jetpack Compose + Media3** ile yazıldı, yerel olarak çalışır ve çok az kaynak kullanır.
 
-İstemcinin iki sürümü var, özellikleri aynı, yalnızca görünüm farklı:
+Full ve Lite aynı cihaza birlikte kurulabilir.
 
 > `SoundCloud Full` - masaüstü sürümü tarzında Glass tasarım, parlak görünümü seven ve güçlü telefonu olanlar için.
 
@@ -162,11 +162,13 @@ Ardından giriş gelir: SoundCloud üzerinden ya da masaüstü sürümündeki QR
 ### Müzik
 
 - **Dalga ve öneriler** - beğenilere ve dinleme geçmişine dayanan kendi öneri sistemimiz
+- Depolama ayarlarında parçalar arası geçişi, ses düzeyi normalleştirmeyi ve sessizlikleri atlamayı ayarlayabilirsin. Şarkı sözleri kelime veya satır bazında vurgulanabilir. YouTube indirmelerinde mevcut altyazılar kaydedilir.
+- **[Discord Rich Presence](https://github.com/okeydw/SoundCloud-Android/pkgs/container/soundcloud-android-discord)** - Her iki sürüm de hesap ayarlarından ilk kez etkinleştirildiğinde cihaza uygun modülü indirir.
 - **Arama** - parçalar, sanatçılar, çalma listeleri, albümler ve vibe araması (bir sinir ağı bağlama göre parça seçer)
 - **Oynatıcı** - karıştırma, tekrar, sıra, şarkı sözleri, beğeni ve beğenmeme. Sanatçının profilini açmak için genişletilmiş oynatıcıda adına dokun. Parça listelerinde ada dokunmak parçayı çalar.
 - **Ekolayzır** - hazır ön ayarlar ve kendi ön ayarını oluşturma
 - **Çalma listeleri** - SoundCloud ile senkronize kendi yerel listelerin, herkese açık veya gizli, parça sırası sürükleyerek değişir ve kaydedilir
-- **Sıralama ve beğenilenlerin sırası** - «Ben» bölümündeki parçaların üzerinde küçük bir simgeyle başlık, sanatçı, süre ve diğer alanlara göre sıralama. «Sırayı değiştir» ile beğenilen parçaları elle taşıyabilirsin; sıra cihazda saklanır ve çalarken kullanılır. Çalma listelerinde sıralama kontrolü yoktur.
+- **Sıralama ve beğenilenlerin sırası** - "Ben" bölümündeki parçaların üzerinde küçük bir simgeyle başlık, sanatçı, süre ve diğer alanlara göre sıralama. "Sırayı değiştir" ile beğenilen parçaları elle taşıyabilirsin; sıra cihazda saklanır ve çalarken kullanılır. Beğeniye göre sıralamada önce süper beğeniler, sonra beğeniler ve diğer parçalar gelir. Çalma listelerini ⋮ menüsünden sabitleyebilirsin.
 - **Geçmiş ve istatistikler** - dinleme süresi, en çok dinlenen parçalar ve sanatçılar, günlere ve saatlere göre grafik
 - **Profiller** - takip etme ve takibi bırakma, SoundCloud profilindeki bağlantılar
 - **SoundCloud Auto (beta)** - Bluetooth cihazlara bağlanma senaryoları oluşturma
@@ -174,11 +176,11 @@ Ardından giriş gelir: SoundCloud üzerinden ya da masaüstü sürümündeki QR
 ### Çevrimdışı mod
 
 - Parça ve çalma listesi indirme, önbellekli çevrimdışı mod
-- **HLS onarımı** - eski indirmeler otomatik olarak veya «Ayarlar → Depolama → Bütünlüğü kontrol et» üzerinden elle kontrol edilir. Ses yeniden kodlanmadan kapsayıcı düzenlenir ve parça içinde ileri ve geri atlama dizini yeniden oluşturulur; bağlantı varsa eksik dosyalar tekrar indirilir. Sonuç, onarılması gereken kalan dosyaları gösterir.
+- **HLS onarımı** - eski indirmeler otomatik olarak veya "Ayarlar → Depolama → Bütünlüğü kontrol et" üzerinden elle kontrol edilir. Ses yeniden kodlanmadan kapsayıcı düzenlenir ve parça içinde ileri ve geri atlama dizini yeniden oluşturulur; bağlantı varsa eksik dosyalar tekrar indirilir. Sonuç, onarılması gereken kalan dosyaları gösterir.
 - Önbellek sınırını ve temizlenme zamanını elle ayarlama
 - İki sürüm de kuruluysa Full ve Lite arasında ortak indirmeler ve listeler (beta, kısmen çalışır)
 
-### İçe aktarma (beta)
+### İçe aktarma
 
 - **YouTube / YouTube Music** - Google hesabıyla beğeniler, çalma listeleri ve albümler
 - **Yandex Music** - token ile beğeniler, çalma listeleri ve albümler
@@ -189,12 +191,14 @@ Ardından giriş gelir: SoundCloud üzerinden ya da masaüstü sürümündeki QR
 > Önemli!!! Sesin kendisini aktarmıyoruz, benzer parçaları arıyoruz
 > (ama bu sayede sansür aşılabiliyor, fck censor)
 
+Spotify ve Yandex Music parçaları SoundCloud’da başlığa ve sanatçıya göre eşleştirilir. YouTube için orijinal kaydı veya SoundCloud sürümünü seçebilirsin. YouTube kayıtları yerel kitaplıkta kalır.
+
 ---
 
 ## Geri bildirim
 Topluluk: [Discord](https://discord.gg/Au3ebtfYu3)
 
-Bir hata buldun ya da bir fikrin mi var? En kolayı "Ayarlar -> Sistem hakkında -> Destek": GitHub'da issue ya da Discord'da destek talebi aç, cihaz bilgileri otomatik eklenir. İstersen doğrudan [issue açıp](https://github.com/okeydw/SoundCloud-Android/issues/new/choose) günlükleri ekleyebilirsin: "Ayarlar -> Günlükler -> Paylaş".
+Tanılama verilerini Ayarlar → Hakkında bölümünden dışa aktarıp hata bildirimine ekleyebilirsin. [GitHub Issues](https://github.com/okeydw/SoundCloud-Android/issues/new) · [Sorun giderme](https://docs.getsoundcloud.app/fix/errors) · [Telegram](https://t.me/soundcloud_desktop)
 
 ---
 
@@ -210,13 +214,13 @@ Bir hata buldun ya da bir fikrin mi var? En kolayı "Ayarlar -> Sistem hakkında
 | Kamera | CameraX + ML Kit (Full'da QR tarayıcı), ZXing |
 | Depolama | SharedPreferences (ayarlar, oturum), indirmeler ve listeler için JSON dizinleri |
 
-Backend: [SoundCloud-Backend](https://github.com/zxcloli666/SoundCloud-Backend).
+[Ağ tanılaması](../../app/src/main/java/com/scd/android/NodeDiagnostics.kt)
 
-Sunucu durumu [burada](https://status.soundcloud-desktop.fun/)
+Aktarma sunucularının durumunu ve gecikmesini Ayarlar → Hesap → Ağ bölümünde görebilirsin.
 
 **Uyumluluk:** `minSdk 26` (Android 8.0), `targetSdk 35`, `compileSdk 35`.
 
-Tüm değişiklikler [CHANGELOG.md](../../CHANGELOG.md) dosyasında.
+Tüm değişiklikler [CHANGELOG.md](../CHANGELOG.tr.md) dosyasında.
 
 ---
 
@@ -246,14 +250,23 @@ Tüm değişiklikler [CHANGELOG.md](../../CHANGELOG.md) dosyasında.
 | Alan adı | Amaç |
 |---|---|
 | `api.scnative.dev`, `api-star.scnative.dev` | API |
+| `auth.scnative.dev` | Kimlik doğrulama ve genişletilmiş erişim |
 | `stream.scnative.dev`, `stream-star.scnative.dev` | ses |
-| `storage.scnative.dev`, `storage-star.scnative.dev`, `s3.scnative.dev` | parça deposu |
+| `storage.scnative.dev`, `storage-star.scnative.dev` | parça deposu |
 | `images.scnative.dev` | kapaklar |
 | `pay.scnative.dev` | STAR ödemesi |
-| `health.scnative.dev` | bağlantı kontrolü |
-| `call-*.scnative.dev` | "Kullanıcı ağı" |
-| `*.relay.scnative.dev` | yedek rotalar |
+| `health.scnative.dev/topology`, `health.r1.relay.scnative.dev/topology`, `health.r2.relay.scnative.dev/topology` | Aktarıcı listesi |
+| `s3.scnative.dev/healthz`, `s3.rN.relay.scnative.dev/healthz` | S3 erişilebilirliği |
+| `call-1.scnative.dev`, `call-2.scnative.dev` | "Kullanıcı ağı" |
+| `<service>.rN.relay.scnative.dev` | Aktarıcı listesi (r1, r2, r3, r4, ...) |
+| `p1.pro.scnative.dev`, `p2.pro.scnative.dev` | yedek rotalar |
 | `soundcloud.com`, `api-v2.soundcloud.com`, `*.sndcdn.com` | parçayı doğrudan SoundCloud'dan indirme |
+
+**Rust paketleri**
+
+`sc-api` API isteklerini gönderir, `sc-net` aktarma sunucusunu seçer ve `sc-store` beğenileri ve dinleme geçmişini cihazda sayfalar hâlinde saklar.
+
+Derleme sırasında Cargo, kaynak kodu [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core/tree/0e51d4fa6d555e70d5497a84f054d437f0be0984) deposundan alır, bağımlılık dizinini `index.crates.io` üzerinden okur ve arşivleri `static.crates.io` üzerinden indirir.
 
 QR ile giriş protokolü: masaüstü deposundaki [qr-link-protocol.md](https://github.com/zxcloli666/SoundCloud-Desktop/blob/main/docs/qr-link-protocol.md).
 
@@ -278,7 +291,7 @@ _SoundCloud, SoundCloud Ltd.'nin ticari markasıdır. Bu uygulamanın SoundCloud
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/badge/SoundCloud_Android_indir-0048FF?style=for-the-badge&logo=android&logoColor=white" alt="SoundCloud Android indir"/>
+<img src="https://img.shields.io/badge/SoundCloud_Android_indir-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="SoundCloud Android indir"/>
 </a>
 </p>
 

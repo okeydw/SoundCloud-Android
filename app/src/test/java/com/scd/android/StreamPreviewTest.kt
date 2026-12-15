@@ -10,6 +10,36 @@ import java.io.File
 import java.io.IOException
 
 class StreamPreviewTest {
+    @Test fun readyAudioWinsWhileFallbackAddressIsStillLoading() {
+        val started = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        try {
+            val result = resolveWhilePlaying({
+                started.countDown()
+                check(release.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                "fallback"
+            }, { true }) { waitMs ->
+                waitMs > 0 && started.await(2, java.util.concurrent.TimeUnit.SECONDS)
+            }
+            assertNull(result)
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test fun failedAudioStillUsesResolvedFallback() {
+        var pending = true
+        val result = resolveWhilePlaying({ "fallback" }, { pending }) {
+            pending = false
+            false
+        }
+        assertEquals("fallback", result)
+    }
+
+    @Test fun alreadyReadyAudioSkipsLookupEntirely() {
+        assertNull(resolveWhilePlaying<String>({ error("unexpected lookup") }, { true }) { true })
+    }
+
     @Test fun cacheRepairRejectsArbitraryHlsFragmentsButKeepsRealShortSongs() {
         assertNotNull(AudioProbe.shortReason(AudioInfo(true, 63_000), 4_000_000, 154_000))
         assertNotNull(AudioProbe.shortReason(AudioInfo(true, 110_000), 4_000_000, 154_000))
@@ -68,5 +98,29 @@ class StreamPreviewTest {
         assertEquals(listOf("sq", "hq", "hq"), source.orderDownloadCandidates(candidates, Quality.SQ).map { it.quality })
         assertEquals(listOf("progressive", "hls"), source.orderDownloadCandidates(candidates, Quality.HQ).map { it.kind })
         assertTrue(source.orderDownloadCandidates(candidates, Quality.UQ).isEmpty())
+    }
+
+    @Test fun masterPlaylistUsesCompleteVariantWithoutFetchingThePreviewSegment() {
+        val requests = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val audio = ByteArray(8192).also { "ID3".toByteArray().copyInto(it) }
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val path = chain.request().url.encodedPath
+            requests.add(path)
+            val body = when (path) {
+                "/master" -> "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=64000\nfull\n#EXT-X-STREAM-INF:BANDWIDTH=128000\nclip".toResponseBody()
+                "/clip" -> "#EXTM3U\n#EXTINF:30,\npreview.mp3\n#EXT-X-ENDLIST".toResponseBody()
+                "/full" -> "#EXTM3U\n#EXTINF:154,\ntrack.mp3\n#EXT-X-ENDLIST".toResponseBody()
+                "/track.mp3" -> audio.toResponseBody()
+                else -> throw AssertionError(path)
+            }
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("ok")
+                .body(body).build()
+        }.build()
+        val target = File.createTempFile("full-track", ".mp3")
+        try {
+            HlsDownload.writeTo(http, "https://cdn.example/master", target, 154_000)
+            assertEquals(listOf("/master", "/clip", "/full", "/track.mp3"), requests)
+            assertArrayEquals(audio, target.readBytes())
+        } finally { target.delete() }
     }
 }

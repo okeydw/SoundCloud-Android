@@ -7,6 +7,25 @@ class LikedTrackOrderTest {
     private fun tracks(vararg urns: String) = urns.map { Track(urn = it) }
     private fun ids(tracks: List<Track>) = tracks.map { it.urn }
 
+    @Test fun localLikeStaysFirstAfterAcknowledgementAndRestart() {
+        val rows = tracks("old", "new")
+        val saved = LikeChronology().withNewLike("new").refreshed(ids(rows), ids(rows).toSet())
+        val json = kotlinx.serialization.json.Json
+        val restored = json.decodeFromString(LikeChronology.serializer(), json.encodeToString(LikeChronology.serializer(), saved))
+        assertEquals(listOf("new", "old"), ids(restored.apply(rows)))
+    }
+
+    @Test fun remoteAdditionGoesAboveKnownLikesAndRelikingMovesItBackToTheTop() {
+        val original = listOf("b", "a")
+        val baseline = LikeChronology().refreshed(original, original.toSet())
+        val rows = tracks("b", "a", "new")
+        val updated = baseline.refreshed(ids(rows), ids(rows).toSet())
+        assertEquals(listOf("new", "b", "a"), ids(updated.apply(rows)))
+        assertEquals(listOf("a", "new", "b"), ids(updated.withNewLike("a").apply(rows)))
+        val manual = LikedTrackOrder(listOf("b", "a", "new"))
+        assertEquals(manual.urns, ids(manual.apply(updated.apply(rows))))
+    }
+
     @Test fun preservesServerOrderUntilTheUserReorders() {
         assertEquals(listOf("b", "a"), ids(LikedTrackOrder().apply(tracks("b", "a"))))
     }

@@ -89,7 +89,7 @@ fun LibraryScreen(
     var showSettings by remember { mutableStateOf(false) }
     var showCreate by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { Library.refreshProfile(offline) }
+
     LaunchedEffect(Unit) { Library.loadSoundprint() }
     var playlistsPending by remember { mutableStateOf(false) }
     LaunchedEffect(view, offline) {
@@ -106,7 +106,7 @@ fun LibraryScreen(
             settingsState.SaveableStateProvider("settings") {
                 SettingsScreen(
                     username = Prefs.username,
-                    avatar = Prefs.avatarUrl,
+                    avatar = LocalProfileAvatar.current,
                     accountExtras = {
                         if (!offline) SettingsLink(R.drawable.ic_thumb_down, stringResource(R.string.disliked), stringResource(R.string.disliked_sub)) {
                             view = LibView.Disliked
@@ -135,7 +135,7 @@ fun LibraryScreen(
                     Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val avatar = Prefs.avatarUrl
+                    val avatar = LocalProfileAvatar.current
                     if (avatar != null) {
                         AsyncImage(
                             model = Api.artworkUrl(avatar, "t120x120"),
@@ -1032,7 +1032,12 @@ private fun LibTracks(
             }
             sorting.loadMetadata(items, mode)
         }
-        val rows = if ((hasMore || (loading && items.isEmpty())) && cachedRows.isNotEmpty()) (items + cachedRows).distinctBy { it.urn } else items
+        val rows = if (likes) {
+            val downloads = remember(Downloads.downloaded) { Downloads.tracks() }
+            remember(items, cachedRows, downloads, Likes.urns) {
+                Library.likedRows(items, cachedRows, downloads, Likes.urns)
+            }
+        } else if ((hasMore || (loading && items.isEmpty())) && cachedRows.isNotEmpty()) (items + cachedRows).distinctBy { it.urn } else items
         val shown = arranged((if (likes) Likes.visible(rows) else rows).filter(visible))
         val trailing: (@Composable (Track) -> Unit)? = when {
             rowTrailing != null -> rowTrailing

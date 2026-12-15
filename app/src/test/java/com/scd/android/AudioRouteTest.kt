@@ -10,7 +10,13 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.Assert.*
 import org.junit.Test
+import java.net.InetAddress
+import java.net.Proxy
+import java.net.ServerSocket
 import java.net.UnknownHostException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 class AudioRouteTest {
     private fun reply(request: Request, code: Int = 200, location: String? = null): Response =
@@ -55,6 +61,47 @@ class AudioRouteTest {
         http.newCall(Request.Builder().url("https://stream.scnative.dev/download/urn").build())
             .execute().use { assertEquals(200, it.code) }
         assertEquals(listOf("stream.r2.relay.scnative.dev", "stream.r1.relay.scnative.dev"), seen)
+    }
+
+    @Test fun relayThatSendsOnlyHeadersYieldsToOneThatDeliversAudio() {
+        val loopback = InetAddress.getByName("127.0.0.1")
+        val server = ServerSocket(0, 1, loopback)
+        val release = CountDownLatch(1)
+        val worker = thread(isDaemon = true) {
+            server.accept().use { socket ->
+                val headers = socket.getInputStream().bufferedReader()
+                while (!headers.readLine().isNullOrEmpty()) continue
+                socket.getOutputStream().write(
+                    "HTTP/1.1 206 Partial Content\r\nContent-Type: audio/mpeg\r\nContent-Length: 5\r\n\r\n".toByteArray()
+                )
+                release.await(20, TimeUnit.SECONDS)
+            }
+        }
+        val seen = mutableListOf<Pair<String, String?>>()
+        val url = "http://127.0.0.1:${server.localPort}/track".toHttpUrl()
+        val http = OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
+            .callTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor(AudioRoute({ listOf(url, url.newBuilder().host("good.test").build()) }, {}))
+            .addInterceptor { chain ->
+                val request = chain.request()
+                seen.add(request.url.host to request.header("Range"))
+                if (request.url.host == "good.test") reply(request, 206) else chain.proceed(request)
+            }
+            .build()
+        val request = Request.Builder().url(url).header("Range", "bytes=12-16")
+            .tag(AudioRoute.PlaybackBody::class.java, AudioRoute.PlaybackBody).build()
+        try {
+            repeat(2) {
+                http.newCall(request).execute().use { assertEquals("audio", it.body!!.string()) }
+            }
+            assertEquals(listOf("127.0.0.1", "good.test", "good.test"), seen.map { it.first })
+            assertTrue(seen.all { it.second == "bytes=12-16" })
+        } finally {
+            release.countDown()
+            server.close()
+            worker.join(1_000)
+            http.connectionPool.evictAll()
+        }
     }
 
     @Test fun expiredStarAccessFallsBackToTheRegularApi() {

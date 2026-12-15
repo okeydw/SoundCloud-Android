@@ -70,6 +70,7 @@ object PlaylistSnapshots {
         if (list.isEmpty()) return@withContext
         if (!complete && list.size < read(urn).size) return@withContext
         synchronized(lock) { loaded[urn] = list }
+        if (complete || page == 0) PlaylistArt.snapshotChanged(urn)
         val atomic = android.util.AtomicFile(fileFor(urn))
         var out: java.io.FileOutputStream? = null
         runCatching {

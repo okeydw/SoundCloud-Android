@@ -221,9 +221,15 @@ internal fun TrackCoverPager(
                     QueuedTracks.get(page.urn) ?: Downloads.savedTrack(page.urn)
                         ?: Track(urn = page.urn, artwork_url = page.metadata.extras?.getString("artwork_url"))
                 }
-                val poster = remember(page.metadata, track.urn, track.artwork_url, Downloads.isDownloaded(page.urn),
-                    TrackVisuals.revision(page.urn), LibraryArtwork.running) {
-                    val uri = if (page.urn.isBlank()) null else track.playerArtworkUri(page.metadata.artworkUri)
+                val revision = TrackVisuals.revision(page.urn)
+                val model = track.visibleArtModel()
+                val poster = remember(page.metadata, page.urn, model, revision, LibraryArtwork.running) {
+                    val uri = when {
+                        page.urn.isBlank() -> null
+                        model is java.io.File -> android.net.Uri.fromFile(model)
+                        model is String -> android.net.Uri.parse(model)
+                        else -> track.playerArtworkUri(page.metadata.artworkUri)
+                    }
                     if (uri == null || uri == page.metadata.artworkUri) page.metadata
                     else page.metadata.buildUpon().setArtworkUri(uri).build()
                 }

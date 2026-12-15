@@ -7,7 +7,7 @@
 <a href="README.fr.md"><img src="https://img.shields.io/badge/FR-777777?style=flat-square" alt="Français"/></a>
 <a href="README.es.md"><img src="https://img.shields.io/badge/ES-777777?style=flat-square" alt="Español"/></a>
 <a href="README.tr.md"><img src="https://img.shields.io/badge/TR-777777?style=flat-square" alt="Türkçe"/></a>
-<a href="README.ko.md"><img src="https://img.shields.io/badge/KO-0048FF?style=flat-square" alt="한국어"/></a>
+<a href="README.ko.md"><img src="https://img.shields.io/badge/KO-FF5500?style=flat-square" alt="한국어"/></a>
 </p>
 
 <p align="center">
@@ -21,26 +21,26 @@
 <p align="center">
 <b>[<a href="https://github.com/zxcloli666/SoundCloud-Desktop">데스크톱 버전</a>] · [<a href="https://github.com/okeydw/SoundCloud-iOS">iOS 버전</a>]</b><br>
 <b>Android용 비공식 SoundCloud 클라이언트</b><br>
-광고 없음 · 캡차 없음 · 검열 없음
+웨이브 · 플레이리스트 · 오프라인 음악
 </p>
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=for-the-badge&logo=github&color=0048FF&label=VERSION" alt="Version"/>
+<img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=for-the-badge&logo=github&color=FF5500&label=VERSION" alt="Version"/>
 </a>
 
 <a href="https://github.com/okeydw/SoundCloud-Android/releases">
-<img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=for-the-badge&logo=github&color=0048FF&label=Downloads" alt="Downloads"/>
+<img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=for-the-badge&logo=github&color=FF5500&label=Downloads" alt="Downloads"/>
 </a>
 
 <a href="../../LICENSE">
-<img src="https://img.shields.io/badge/License-MIT-0048FF?style=for-the-badge" alt="License"/>
+<img src="https://img.shields.io/badge/License-MIT-FF5500?style=for-the-badge" alt="License"/>
 </a>
 </p>
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/badge/APK_다운로드-0048FF?style=for-the-badge&logo=android&logoColor=white" alt="Download APK"/>
+<img src="https://img.shields.io/badge/APK_다운로드-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Download APK"/>
 </a>
 </p>
 
@@ -122,7 +122,7 @@
 
 **Kotlin + Jetpack Compose + Media3**로 작성되어 네이티브로 동작하며 리소스를 최소한으로 사용합니다.
 
-클라이언트는 두 가지 버전으로 나오며, 기능은 같고 디자인만 다릅니다:
+Full과 Lite를 한 기기에 함께 설치할 수 있습니다.
 
 > `SoundCloud Full` - 데스크톱 버전 스타일의 Glass 디자인. 화려한 효과와 고사양 휴대폰을 좋아하는 분께.
 
@@ -162,11 +162,13 @@
 ### 음악
 
 - **웨이브와 추천** - 좋아요와 감상 기록을 바탕으로 한 자체 추천 시스템
+- 저장소 설정에서 크로스페이드, 음량 정규화, 무음 건너뛰기를 조절할 수 있습니다. 동기화된 가사는 단어나 줄 단위로 강조됩니다. YouTube 곡을 다운로드하면 제공되는 자막도 저장됩니다.
+- **[Discord Rich Presence](https://github.com/okeydw/SoundCloud-Android/pkgs/container/soundcloud-android-discord)** - 두 버전 모두 계정 설정에서 처음 활성화할 때 기기에 맞는 모듈을 다운로드합니다.
 - **검색** - 트랙, 아티스트, 플레이리스트, 앨범, 바이브 검색 (신경망이 맥락에 맞춰 트랙을 골라 줍니다)
 - **플레이어** - 셔플, 반복, 재생 대기열, 가사, 좋아요와 싫어요. 펼친 플레이어에서 아티스트 이름을 누르면 프로필이 열립니다. 트랙 목록에서는 이름을 눌러도 트랙이 재생됩니다.
 - **이퀄라이저** - 기본 프리셋과 나만의 프리셋 만들기
 - **플레이리스트** - SoundCloud와 동기화되는 나만의 로컬 플레이리스트, 공개 또는 비공개, 드래그로 트랙 순서를 바꾸면 저장됩니다
-- **정렬과 좋아요 순서** - «나»의 트랙 목록 위에 있는 작은 정렬 아이콘에서 제목, 아티스트, 길이 등을 선택할 수 있습니다. «순서 변경»으로 좋아요한 곡을 직접 옮기면 기기에 저장된 순서대로 재생됩니다. 플레이리스트에는 정렬 메뉴가 없습니다.
+- **정렬과 좋아요 순서** - "나"의 트랙 목록 위에 있는 작은 정렬 아이콘에서 제목, 아티스트, 길이 등을 선택할 수 있습니다. "순서 변경"으로 좋아요한 곡을 직접 옮기면 기기에 저장된 순서대로 재생됩니다. 좋아요순으로 정렬하면 슈퍼 좋아요, 일반 좋아요, 나머지 곡 순으로 표시됩니다. ⋮ 메뉴에서 플레이리스트를 고정할 수 있습니다.
 - **기록과 통계** - 감상 시간, 인기 트랙과 아티스트, 일별 및 시간별 그래프
 - **프로필** - 팔로우와 언팔로우, SoundCloud 프로필의 링크
 - **SoundCloud Auto (베타)** - 블루투스 기기 연결 시나리오 만들기
@@ -174,11 +176,11 @@
 ### 오프라인 모드
 
 - 트랙과 플레이리스트 다운로드, 캐시를 쓰는 오프라인 모드
-- **HLS 복구** - 이전 다운로드를 자동으로 검사하고 «설정 → 저장공간 → 무결성 검사»에서 직접 검사할 수도 있습니다. 오디오를 다시 인코딩하지 않고 컨테이너를 재구성해 탐색 인덱스를 복구합니다. 연결되어 있으면 불완전한 파일을 다시 다운로드하며, 결과에는 복구가 필요한 나머지 파일 수가 표시됩니다.
+- **HLS 복구** - 이전 다운로드를 자동으로 검사하고 "설정 → 저장공간 → 무결성 검사"에서 직접 검사할 수도 있습니다. 오디오를 다시 인코딩하지 않고 컨테이너를 재구성해 탐색 인덱스를 복구합니다. 연결되어 있으면 불완전한 파일을 다시 다운로드하며, 결과에는 복구가 필요한 나머지 파일 수가 표시됩니다.
 - 캐시 한도와 캐시 초기화 시점 직접 설정
 - 두 버전이 모두 설치된 경우 Full과 Lite 사이 다운로드와 플레이리스트 공유 (베타, 일부만 동작)
 
-### 가져오기 (베타)
+### 가져오기
 
 - **YouTube / YouTube Music** - Google 계정으로 좋아요, 플레이리스트, 앨범
 - **Yandex Music** - 토큰으로 좋아요, 플레이리스트, 앨범
@@ -189,12 +191,14 @@
 > 중요!!! 오디오 자체를 가져오는 것이 아니라 비슷한 트랙을 찾습니다
 > (덕분에 검열을 피할 수 있습니다, fck censor)
 
+Spotify와 Yandex Music은 곡 제목과 아티스트로 SoundCloud에서 일치하는 곡을 찾습니다. YouTube에서는 원곡이나 SoundCloud 버전을 선택할 수 있습니다. YouTube 원곡은 로컬 라이브러리에 저장됩니다.
+
 ---
 
 ## 피드백
 커뮤니티: [Discord](https://discord.gg/Au3ebtfYu3)
 
-버그를 찾았거나 아이디어가 있나요? 가장 쉬운 방법은 "설정 -> 시스템 정보 -> 지원"입니다. GitHub에 issue를 열거나 Discord에 티켓을 만들면 기기 정보가 자동으로 들어갑니다. 직접 [issue를 열고](https://github.com/okeydw/SoundCloud-Android/issues/new/choose) 로그를 첨부해도 됩니다: "설정 -> 로그 -> 공유".
+설정 → 앱 정보에서 진단 정보를 내보내 버그 보고서에 첨부할 수 있습니다. [GitHub Issues](https://github.com/okeydw/SoundCloud-Android/issues/new) · [문제 해결 안내](https://docs.getsoundcloud.app/fix/errors) · [Telegram](https://t.me/soundcloud_desktop)
 
 ---
 
@@ -210,13 +214,13 @@
 | 카메라 | CameraX + ML Kit (Full의 QR 스캐너), ZXing |
 | 저장소 | SharedPreferences (설정, 세션), 다운로드와 플레이리스트의 JSON 인덱스 |
 
-백엔드: [SoundCloud-Backend](https://github.com/zxcloli666/SoundCloud-Backend).
+[네트워크 진단](../../app/src/main/java/com/scd/android/NodeDiagnostics.kt)
 
-호스트 상태는 [여기](https://status.soundcloud-desktop.fun/)에서 확인하세요
+설정 → 계정 → 네트워크에서 릴레이 상태와 지연 시간을 확인할 수 있습니다.
 
 **호환성:** `minSdk 26` (Android 8.0), `targetSdk 35`, `compileSdk 35`.
 
-전체 변경 내역은 [CHANGELOG.md](../../CHANGELOG.md)에 있습니다.
+전체 변경 내역은 [CHANGELOG.md](../CHANGELOG.ko.md)에 있습니다.
 
 ---
 
@@ -246,14 +250,23 @@
 | 도메인 | 용도 |
 |---|---|
 | `api.scnative.dev`, `api-star.scnative.dev` | API |
+| `auth.scnative.dev` | 인증 및 확장 액세스 |
 | `stream.scnative.dev`, `stream-star.scnative.dev` | 오디오 |
-| `storage.scnative.dev`, `storage-star.scnative.dev`, `s3.scnative.dev` | 트랙 저장소 |
+| `storage.scnative.dev`, `storage-star.scnative.dev` | 트랙 저장소 |
 | `images.scnative.dev` | 커버 |
 | `pay.scnative.dev` | STAR 결제 |
-| `health.scnative.dev` | 연결 확인 |
-| `call-*.scnative.dev` | "사용자 네트워크" |
-| `*.relay.scnative.dev` | 예비 경로 |
+| `health.scnative.dev/topology`, `health.r1.relay.scnative.dev/topology`, `health.r2.relay.scnative.dev/topology` | 릴레이 목록 |
+| `s3.scnative.dev/healthz`, `s3.rN.relay.scnative.dev/healthz` | S3 가용성 |
+| `call-1.scnative.dev`, `call-2.scnative.dev` | "사용자 네트워크" |
+| `<service>.rN.relay.scnative.dev` | 릴레이 목록 (r1, r2, r3, r4, ...) |
+| `p1.pro.scnative.dev`, `p2.pro.scnative.dev` | 예비 경로 |
 | `soundcloud.com`, `api-v2.soundcloud.com`, `*.sndcdn.com` | SoundCloud에서 트랙 직접 다운로드 |
+
+**Rust 크레이트**
+
+`sc-api`는 API 요청을 보내고, `sc-net`은 릴레이를 선택하며, `sc-store`는 좋아요 목록과 재생 기록을 기기에 페이지 단위로 저장합니다.
+
+빌드할 때 Cargo는 [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core/tree/0e51d4fa6d555e70d5497a84f054d437f0be0984)에서 소스 코드를 가져오고, `index.crates.io`에서 의존성 색인을 조회한 뒤 `static.crates.io`에서 패키지를 내려받습니다.
 
 QR 로그인 프로토콜: 데스크톱 저장소의 [qr-link-protocol.md](https://github.com/zxcloli666/SoundCloud-Desktop/blob/main/docs/qr-link-protocol.md).
 
@@ -278,7 +291,7 @@ _SoundCloud는 SoundCloud Ltd.의 상표입니다. 이 앱은 SoundCloud와 관�
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/badge/SoundCloud_Android_다운로드-0048FF?style=for-the-badge&logo=android&logoColor=white" alt="SoundCloud Android 다운로드"/>
+<img src="https://img.shields.io/badge/SoundCloud_Android_다운로드-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="SoundCloud Android 다운로드"/>
 </a>
 </p>
 

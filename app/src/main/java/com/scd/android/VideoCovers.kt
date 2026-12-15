@@ -20,6 +20,15 @@ object VideoCovers {
         return TrackVideo(fields[0], uri, fields[1].toLongOrNull() ?: return null, fields[2] == "1")
     }
 
+    fun displayUrl(track: Track, size: String = "t500x500"): String? {
+        val raw = track.artwork_url?.trim()?.takeIf { it.isNotEmpty() }
+        if (track.urn.startsWith("youtube:tracks:")) {
+            return raw?.takeIf { it.startsWith("https://") } ?: thumbnails(track).lastOrNull()
+        }
+        val source = raw ?: track.user?.avatar_url?.trim()?.takeIf { it.startsWith("https://") }
+        return Api.artworkUrl(source, size)
+    }
+
     fun thumbnails(track: Track): List<String> {
         val raw = track.artwork_url?.takeIf { it.startsWith("https://") }
         if (track.urn.startsWith("youtube:tracks:")) {
@@ -28,7 +37,7 @@ object VideoCovers {
             val host = "https://i.ytimg.com/vi/$id"
             return listOfNotNull(raw, "$host/maxresdefault.jpg", "$host/hqdefault.jpg").distinct()
         }
-        return listOfNotNull(Api.artworkUrl(raw ?: track.user?.avatar_url, "t500x500"))
+        return listOfNotNull(Api.artworkUrl(raw ?: track.user?.avatar_url?.trim(), "t500x500"))
             .filter { it.startsWith("https://") }
     }
 

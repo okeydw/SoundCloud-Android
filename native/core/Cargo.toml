@@ -1,0 +1,31 @@
+[package]
+name = "scd-mobile-core"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+sc-net = { git = "https://github.com/zxcloli666/SoundCloud-Core", rev = "0e51d4fa6d555e70d5497a84f054d437f0be0984" }
+sc-api = { git = "https://github.com/zxcloli666/SoundCloud-Core", rev = "0e51d4fa6d555e70d5497a84f054d437f0be0984" }
+sc-store = { git = "https://github.com/zxcloli666/SoundCloud-Core", rev = "0e51d4fa6d555e70d5497a84f054d437f0be0984" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
+base64 = "0.22"
+sha2 = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[patch."https://github.com/zxcloli666/SoundCloud-Core"]
+sc-net = { path = "vendor/sc-net" }

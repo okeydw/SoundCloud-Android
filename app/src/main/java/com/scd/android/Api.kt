@@ -69,9 +69,12 @@ object Api {
 
     lateinit var http: OkHttpClient
         private set
+    private lateinit var appContext: Context
 
     fun initHttp(context: Context) {
         if (::http.isInitialized) return
+        appContext = context.applicationContext
+        NativeCoreBindings.init(context)
         ScDataSource.cacheDir = File(context.cacheDir, "goplus").apply { mkdirs() }
         val cache = Cache(File(context.cacheDir, "http"), 300L * 1024 * 1024)
         val dispatcher = okhttp3.Dispatcher().apply {
@@ -617,9 +620,9 @@ object Api {
         }.onFailure { Logs.add("auth", "logout failed: ${it.javaClass.simpleName}") }
     }
 
-    suspend fun likedTracks(page: Int = 0, limit: Int = 50, fresh: Boolean = false): PagedTracks {
+    suspend fun likedTracks(page: Int = 0, limit: Int = 50, fresh: Boolean = false, requireSnapshot: Boolean = false): PagedTracks {
         val session = sessionId
-        return getReadyJson("$API_BASE/me/likes/tracks?limit=$limit&page=$page", PagedTracks.serializer(), fresh).also {
+        return getReadyJson("$API_BASE/me/likes/tracks?limit=$limit&page=$page", PagedTracks.serializer(), fresh, requireSnapshot).also {
             if (limit == 50 && it.snapshotReady) LibraryPages.save(LibraryPages.ListKind.LIKES, page, it.collection, it.has_more, session)
         }
     }
@@ -795,15 +798,25 @@ object Api {
     suspend fun subscription(): Subscription =
         getJson("$API_BASE/me/subscription", Subscription.serializer())
 
-    suspend fun healthOk(): Boolean = withContext(Dispatchers.IO) {
-        runCatching {
-            val req = Request.Builder()
-                .url("$CONTROL_BASE/health")
-                .header(NetMonitor.PROBE_HEADER, "1")
-                .cacheControl(CacheControl.FORCE_NETWORK)
-                .build()
-            ScDataSource.probeClient(http).newCall(req).execute().use { it.isSuccessful }
-        }.getOrDefault(false)
+    private val relayProbe by lazy {
+        http.newBuilder()
+            .cache(null)
+            .followRedirects(false)
+            .retryOnConnectionFailure(false)
+            .callTimeout(4, TimeUnit.SECONDS)
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .build()
+    }
+
+    internal suspend fun healthOk(node: String): Boolean {
+        val host = if (node in ProRelay.nodes) "api.scnative.dev" else Endpoints.hostOf(node)
+        val req = Request.Builder()
+            .url("https://$host/health")
+            .tag(AndroidProRelay.Probe::class.java, AndroidProRelay.Probe(node))
+            .header(NetMonitor.PROBE_HEADER, "1")
+            .cacheControl(CacheControl.FORCE_NETWORK)
+            .build()
+        return relayProbe.newCall(req).await().use { it.isSuccessful }
     }
 
     suspend fun catalogArtist(id: String): CatalogArtist =
@@ -1105,21 +1118,37 @@ object Api {
         return if (slash >= 0) afterScheme.substring(slash) else "/"
     }
 
-    private suspend fun <T> getReadyJson(url: String, strategy: DeserializationStrategy<T>, fresh: Boolean = false): T {
-        if (Prefs.offline) return getJson(url, strategy, fresh)
+    private suspend fun <T> getReadyJson(url: String, strategy: DeserializationStrategy<T>, fresh: Boolean = false, requireSnapshot: Boolean = false): T {
+        if (Prefs.offline && !requireSnapshot) return getJson(url, strategy, fresh)
         val sid = sessionId
         return CatalogRead.awaitReady {
-            if (sid != sessionId) throw kotlinx.coroutines.CancellationException("Session changed")
-            getJson(url, strategy, fresh)
+            if (sid != sessionId || requireSnapshot && Prefs.offline) throw kotlinx.coroutines.CancellationException("Library changed")
+            getJson(url, strategy, fresh, requireSnapshot)
         }
     }
 
     suspend fun syncStatus(): AccountSyncStatus =
         getJson("$API_BASE/me/sync", AccountSyncStatus.serializer(), fresh = true)
 
-    private suspend fun <T> getJson(url: String, strategy: DeserializationStrategy<T>, fresh: Boolean = false): T =
+    private suspend fun <T> getJson(url: String, strategy: DeserializationStrategy<T>, fresh: Boolean = false, requireSnapshot: Boolean = false): T =
         withContext(Dispatchers.IO) {
             val path = pathOf(url)
+            if (!ApiContract.usesOfflineCache(path) && Endpoints.relayMode == Endpoints.AUTO && NetMonitor.isOnline(appContext)) {
+                val sid = sessionId
+                CoreGateway.get(path, sid, Endpoints.starApiActive, Endpoints.relayNodes)?.let { reply ->
+                    ensureActive()
+                    if (sid != sessionId) throw kotlinx.coroutines.CancellationException("Session changed")
+                    reply.error?.let { throw IOException(it) }
+                    val body = String(Base64.decode(reply.body, Base64.NO_WRAP), Charsets.UTF_8)
+                    if (reply.status !in 200..299) {
+                        noteAuthFailure(reply.status, body, sid)
+                        throw ApiHttpException(reply.status, body.take(2000), reply.header("retry-after")?.toLongOrNull())
+                    }
+                    noteSoundCloudFailure(body, sid)
+                    ApiContract.collectionFailure(body, requireSnapshot)?.let { throw it }
+                    return@withContext json.decodeFromString(strategy, body)
+                }
+            }
             val hosts = Endpoints.hostsFor(path)
             val firstMain = hosts.firstOrNull { !Endpoints.isStarApi(it) }
             var lastError: Exception? = null
@@ -1150,8 +1179,8 @@ object Api {
                             throw ApiHostException(res.code)
                         }
                         noteSoundCloudFailure(body, sid)
-                        ApiContract.collectionFailure(body)?.let { throw it }
-                        if (!isStar && base != firstMain) {
+                        ApiContract.collectionFailure(body, requireSnapshot)?.let { throw it }
+                        if (!isStar && base != firstMain && res.networkResponse != null) {
                             Endpoints.commitApi(Endpoints.apiHosts.indexOf(base))
                         }
                         json.decodeFromString(strategy, body)

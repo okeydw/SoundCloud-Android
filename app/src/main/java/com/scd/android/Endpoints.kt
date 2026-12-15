@@ -82,7 +82,7 @@ object Endpoints {
     val starApiActive: Boolean get() = Prefs.star && Prefs.apiStar
 
     fun serviceHosts(service: String): List<String> =
-        if (relayMode in ProRelay.nodes) listOf("https://$service.scnative.dev") else (listOf(activeNode) + relayNodes).distinct().filter { it.matches(Regex("r\\d{1,2}")) }
+        if (activeNode in ProRelay.nodes) listOf("https://$service.scnative.dev") else (listOf(activeNode) + relayNodes).distinct().filter { it.matches(Regex("r\\d{1,2}")) }
             .map { "https://$service.$it.$RELAY_ZONE" }
             .ifEmpty { DEFAULT_RELAYS.map { "https://$service.$it.$RELAY_ZONE" } }
 
@@ -129,7 +129,18 @@ object Endpoints {
 
     val nodes: List<String> get() = listOf(DIRECT) + relayNodes
 
-    val activeNode: String get() = relayMode.takeIf { it in ProRelay.nodes } ?: nodes.getOrElse(apiIndex) { DIRECT }
+    private var proFallback by mutableStateOf(false)
+    val activeNode: String get() = relayMode.takeIf { !proFallback && it in ProRelay.nodes } ?: nodes.getOrElse(apiIndex) { DIRECT }
+
+    internal fun useHealthyRelay(node: String) {
+        if (node == relayMode && node in ProRelay.nodes) {
+            proFallback = false
+            Logs.add("host", "node → " + hostOf(node))
+        } else if (node in relayNodes) {
+            applyNode(node)
+            proFallback = relayMode in ProRelay.nodes
+        }
+    }
 
     fun hostOf(node: String): String =
         if (node in ProRelay.nodes) "$node.pro.scnative.dev" else if (node == DIRECT) "api.$ORIGIN_ZONE" else "api.$node.$RELAY_ZONE"
@@ -198,6 +209,8 @@ object Endpoints {
     suspend fun choose(node: String) {
         if (node != AUTO && node !in nodes && node !in ProRelay.nodes) return
         relayMode = node
+        proFallback = false
+        Health.kick()
         if (::sp.isInitialized) sp.edit().putString("relay_mode", node).apply()
         if (node == AUTO) {
             val list = statuses.ifEmpty { measure() }

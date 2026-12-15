@@ -1,5 +1,24 @@
 package com.scd.android
 
+@kotlinx.serialization.Serializable
+internal data class LikeChronology(val newest: List<String> = emptyList(), val hasSnapshot: Boolean = false) {
+    fun withNewLike(urn: String) = copy(newest = listOf(urn) + (newest - urn))
+
+    fun refreshed(server: List<String>, liked: Set<String>): LikeChronology {
+        val known = newest.toHashSet()
+        val added = server.filter { it in liked && it !in known }.distinct()
+        val retained = newest.filter { it in liked }
+        return LikeChronology(if (hasSnapshot) added + retained else retained + added, true)
+    }
+
+    fun apply(tracks: List<Track>): List<Track> {
+        if (newest.isEmpty()) return tracks
+        val remaining = tracks.associateByTo(LinkedHashMap()) { it.urn }
+        val known = newest.mapNotNull(remaining::remove)
+        return if (hasSnapshot) remaining.values + known else known + remaining.values
+    }
+}
+
 data class LikedTrackOrder(val urns: List<String> = emptyList()) {
     fun apply(tracks: List<Track>): List<Track> {
         val byUrn = tracks.distinctBy { it.urn }.associateBy { it.urn }

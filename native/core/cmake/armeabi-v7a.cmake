@@ -1,0 +1,5 @@
+set(CMAKE_SYSTEM_NAME Android)
+set(ANDROID_ABI armeabi-v7a)
+set(ANDROID_PLATFORM android-26)
+set(ANDROID_STL c++_shared)
+include("$ENV{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake")

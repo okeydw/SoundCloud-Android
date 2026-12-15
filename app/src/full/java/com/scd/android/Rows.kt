@@ -89,7 +89,7 @@ fun GlassTrackRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(46.dp)) {
-            Artwork(track.artModel("t120x120"), Modifier.size(46.dp), corner = 12.dp)
+            Artwork(track.visibleArtModel("t120x120"), Modifier.size(46.dp), corner = 12.dp)
             if (current) {
                 Box(
                     Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.4f)),
@@ -166,7 +166,7 @@ fun TrackCard(track: Track, onClick: () -> Unit, width: Dp = 138.dp) {
     Column(Modifier.width(width).pressable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
             Artwork(
-                track.artModel("t250x250"),
+                track.visibleArtModel("t250x250"),
                 Modifier
                     .fillMaxSize()
                     .then(if (current) Modifier.border(1.5.dp, p.accent, RoundedCornerShape(16.dp)) else Modifier),

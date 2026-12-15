@@ -22,3 +22,5 @@ docs/features
 .gradle-cache/
 /tools/eq-verify/
 /vendor/discord-social-sdk/
+/vendor/soundcloud-core/
+/native/core/target/

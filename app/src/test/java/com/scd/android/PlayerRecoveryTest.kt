@@ -19,6 +19,19 @@ class PlayerRecoveryTest {
     }
 
     @Test
+    fun finishedDownloadOnlyTakesOverAnActiveNetworkWait() {
+        assertTrue(PlayerRecovery.waitingForStream(true, Player.STATE_BUFFERING, "https"))
+        assertTrue(PlayerRecovery.waitingForStream(true, Player.STATE_BUFFERING, "http"))
+        assertFalse(PlayerRecovery.waitingForStream(false, Player.STATE_BUFFERING, "https"))
+        for (scheme in listOf("file", "scd-download", null)) {
+            assertFalse(PlayerRecovery.waitingForStream(true, Player.STATE_BUFFERING, scheme))
+        }
+        for (state in listOf(Player.STATE_READY, Player.STATE_ENDED, Player.STATE_IDLE)) {
+            assertFalse(PlayerRecovery.waitingForStream(true, state, "https"))
+        }
+    }
+
+    @Test
     fun audioOutputErrorsAreSeparateFromFileAndNetworkErrors() {
         assertTrue(PlayerRecovery.isAudioOutputError(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED))
         assertTrue(PlayerRecovery.isAudioOutputError(PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED))

@@ -46,6 +46,6 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleDebug --no-build-cache --rerun-tasks
 
       - uses: github/codeql-action/analyze@v4

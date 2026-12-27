@@ -1,38 +1,38 @@
 <p align="center">
 <a href="README.md"><img src="https://img.shields.io/badge/RU-FF5500?style=flat-square" alt="Русский"/></a>
-<a href="docs/README-lang/README.en.md"><img src="https://img.shields.io/badge/EN-1c1c1f?style=flat-square" alt="English"/></a>
-<a href="docs/README-lang/README.be.md"><img src="https://img.shields.io/badge/BE-1c1c1f?style=flat-square" alt="Беларуская"/></a>
-<a href="docs/README-lang/README.zh.md"><img src="https://img.shields.io/badge/ZH-1c1c1f?style=flat-square" alt="中文"/></a>
-<a href="docs/README-lang/README.de.md"><img src="https://img.shields.io/badge/DE-1c1c1f?style=flat-square" alt="Deutsch"/></a>
-<a href="docs/README-lang/README.fr.md"><img src="https://img.shields.io/badge/FR-1c1c1f?style=flat-square" alt="Français"/></a>
-<a href="docs/README-lang/README.es.md"><img src="https://img.shields.io/badge/ES-1c1c1f?style=flat-square" alt="Español"/></a>
-<a href="docs/README-lang/README.tr.md"><img src="https://img.shields.io/badge/TR-1c1c1f?style=flat-square" alt="Türkçe"/></a>
-<a href="docs/README-lang/README.ko.md"><img src="https://img.shields.io/badge/KO-1c1c1f?style=flat-square" alt="한국어"/></a>
+<a href="docs/README-lang/README.en.md"><img src="https://img.shields.io/badge/EN-777777?style=flat-square" alt="English"/></a>
+<a href="docs/README-lang/README.be.md"><img src="https://img.shields.io/badge/BE-777777?style=flat-square" alt="Беларуская"/></a>
+<a href="docs/README-lang/README.zh.md"><img src="https://img.shields.io/badge/ZH-777777?style=flat-square" alt="中文"/></a>
+<a href="docs/README-lang/README.de.md"><img src="https://img.shields.io/badge/DE-777777?style=flat-square" alt="Deutsch"/></a>
+<a href="docs/README-lang/README.fr.md"><img src="https://img.shields.io/badge/FR-777777?style=flat-square" alt="Français"/></a>
+<a href="docs/README-lang/README.es.md"><img src="https://img.shields.io/badge/ES-777777?style=flat-square" alt="Español"/></a>
+<a href="docs/README-lang/README.tr.md"><img src="https://img.shields.io/badge/TR-777777?style=flat-square" alt="Türkçe"/></a>
+<a href="docs/README-lang/README.ko.md"><img src="https://img.shields.io/badge/KO-777777?style=flat-square" alt="한국어"/></a>
 </p>
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/main/docs/icon.png" width="140" alt="SoundCloud Android" />
+<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/main/docs/icon.png" width="160px" alt="SoundCloud Android" />
 </a>
 </p>
 
 <h1 align="center">SoundCloud Android</h1>
 
 <p align="center">
-Неофициальный клиент SoundCloud для Android. Работает без рекламы, капчи и интернета на сохранённых треках. Синхронизируется с <a href="https://github.com/zxcloli666/SoundCloud-Desktop">Desktop</a>.
+<b>Неофициальный клиент SoundCloud для Android</b><br>
+Волна · Плейлисты · Музыка офлайн
 </p>
 
 <p align="center">
+<a href="https://github.com/okeydw/SoundCloud-Android/releases/latest"><img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=for-the-badge&logo=github&color=FF5500&label=VERSION" alt="Version"/></a>
+<a href="https://github.com/okeydw/SoundCloud-Android/releases"><img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=for-the-badge&logo=github&color=FF5500&label=Downloads" alt="Downloads"/></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-FF5500?style=for-the-badge" alt="License"/></a>
+</p>
+
+<p align="center">
+<a href="https://github.com/zxcloli666/SoundCloud-Desktop"><img src="https://img.shields.io/badge/Desktop-777777?style=for-the-badge&logo=github&logoColor=white" alt="Desktop"/></a>
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest"><img src="https://img.shields.io/badge/Скачать_APK-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Скачать APK"/></a>
-<a href="https://github.com/zxcloli666/SoundCloud-Desktop"><img src="https://img.shields.io/badge/Desktop-1c1c1f?style=for-the-badge&logo=github&logoColor=white" alt="Desktop"/></a>
-<a href="https://github.com/okeydw/SoundCloud-IOS"><img src="https://img.shields.io/badge/iOS-1c1c1f?style=for-the-badge&logo=apple&logoColor=white" alt="iOS"/></a>
-</p>
-
-<p align="center">
-<a href="https://github.com/okeydw/SoundCloud-Android/releases/latest"><img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=flat-square&color=1c1c1f&label=version" alt="Version"/></a>
-<a href="https://github.com/okeydw/SoundCloud-Android/releases"><img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=flat-square&color=1c1c1f&label=downloads" alt="Downloads"/></a>
-<a href="https://github.com/okeydw/SoundCloud-Android/stargazers"><img src="https://img.shields.io/github/stars/okeydw/SoundCloud-Android?style=flat-square&color=1c1c1f&label=stars" alt="Stars"/></a>
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1c1c1f?style=flat-square" alt="License"/></a>
+<a href="https://github.com/okeydw/SoundCloud-IOS"><img src="https://img.shields.io/badge/iOS-777777?style=for-the-badge&logo=apple&logoColor=white" alt="iOS"/></a>
 </p>
 
 <p align="center">
@@ -75,19 +75,19 @@ SoundCloud Android - нативный клиент SoundCloud на Kotlin, Jetpa
 
 ### Живой текст песен
 
-<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/live-lyrics.webp" width="100%" alt="Живой синхронизированный текст песен в SoundCloud Android" />
+<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/live-lyrics.webp" width="100%" alt="Живой текст песен" />
 
 Подсветка работает по буквам, по словам или целой строкой. Если текста нет, его можно найти через LRCLIB, поправить тайминги и сохранить у себя.
 
 ### Клипы прямо в плеере
 
-<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/live-clips.webp" width="100%" alt="Клипы на месте обложки и на весь фон плеера в SoundCloud Android" />
+<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/live-clips.webp" width="100%" alt="Клипы прямо в плеере" />
 
 Если у трека есть клип, в настройках можно выбрать, где его показывать: вместо квадратной обложки или фоном на весь экран плеера.
 
 ### Full и Lite
 
-<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/full-and-lite.webp" width="100%" alt="Сравнение SoundCloud Full и SoundCloud Lite" />
+<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/full-and-lite.webp" width="100%" alt="Full и Lite" />
 
 В обеих версиях работает очередь с перетаскиванием треков. Загрузки и плейлисты между ними общие (пока в бете).
 
@@ -202,6 +202,6 @@ _SoundCloud - торговая марка SoundCloud Ltd. Приложение �
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/badge/Скачать_SoundCloud_Android-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Скачать SoundCloud Android"/>
+<img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C_SoundCloud_Android-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Скачать SoundCloud Android"/>
 </a>
 </p>

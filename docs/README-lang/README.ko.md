@@ -89,8 +89,6 @@ SoundCloud Android는 Kotlin, Jetpack Compose, Media3로 만든 네이티브 클
 
 <img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/b2fd15f7329a1a8544bf06f357b585dc22616c41/readme/full-and-lite-ko.webp" width="100%" alt="Full과 Lite" />
 
-두 버전 모두 드래그 대기열을 지원하며 다운로드와 재생목록을 공유합니다(베타).
-
 ---
 
 <details>
@@ -178,7 +176,7 @@ SoundCloud Android는 Kotlin, Jetpack Compose, Media3로 만든 네이티브 클
 ./gradlew lintLiteDebug lintFullDebug
 ```
 
-`vX.Y.Z` 태그는 두 APK를 같은 키로 빌드·서명합니다. 하이픈 태그(`v0.5.1-beta.1`)와 `workflow_dispatch`는 앱 내 알림 없이 프리릴리스로 게시됩니다.
+`vX.Y.Z` 태그는 두 APK를 같은 키로 빌드·서명합니다. 하이픈 태그(`vx.y.z-beta.n`)는 앱 내 업데이트 알림이 없는 Pre-release입니다. 새 기능을 테스트하고 싶다면 써봐도 좋지만 non-stable임을 감안하세요.
 
 네트워크와 캐시 로직은 Desktop, Android, iOS가 함께 쓰는 Rust 코어 [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core)에서 동작합니다.
 

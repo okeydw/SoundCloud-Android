@@ -89,8 +89,6 @@ Si la canción tiene vídeo, puedes mostrarlo en la portada cuadrada o de fondo 
 
 <img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/b2fd15f7329a1a8544bf06f357b585dc22616c41/readme/full-and-lite-es.webp" width="100%" alt="Full y Lite" />
 
-Ambas versiones incluyen cola arrastrable. Descargas y listas se comparten entre ellas (en beta).
-
 ---
 
 <details>
@@ -178,7 +176,7 @@ Para compilar necesitas JDK 17 y Android SDK 35:
 ./gradlew lintLiteDebug lintFullDebug
 ```
 
-Los tags `vX.Y.Z` compilan y firman ambos APK con la misma clave. Los tags con guion (`v0.5.1-beta.1`) y `workflow_dispatch` publican pre-releases sin aviso en la app.
+Los tags `vX.Y.Z` compilan y firman ambos APK con la misma clave. Los tags con guion (`vx.y.z-beta.n`) son Pre-release sin aviso de actualización en la app. Si quieres probar nuevas funciones, adelante, pero ten en cuenta que es non-stable.
 
 La red y la caché funcionan sobre el núcleo Rust común [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core) (Desktop, Android e iOS).
 

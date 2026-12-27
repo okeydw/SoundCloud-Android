@@ -89,8 +89,6 @@ SoundCloud Android - натыўны кліент SoundCloud на Kotlin, Jetpack
 
 <img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/b2fd15f7329a1a8544bf06f357b585dc22616c41/readme/full-and-lite-be.webp" width="100%" alt="Full і Lite" />
 
-У абедзвюх версіях працуе чарга з перацягваннем трэкаў. Загрузкі і плэйлісты паміж імі агульныя (пакуль у бэце).
-
 ---
 
 <details>
@@ -178,7 +176,7 @@ SoundCloud Android - натыўны кліент SoundCloud на Kotlin, Jetpack
 ./gradlew lintLiteDebug lintFullDebug
 ```
 
-Тэг `vX.Y.Z` збірае і падпісвае абедзве версіі адным ключом. Тэгі з дэфісам (`v0.5.1-beta.1`) і ручны `workflow_dispatch` публікуюць Pre-release без апавяшчэння ў дадатку.
+Тэг `vX.Y.Z` збірае і падпісвае абедзве версіі адным ключом. Тэгі з дэфісам (`vx.y.z-beta.n`) - Pre-release без апавяшчэння аб абнаўленні ў дадатку. Калі хочаце пратэставаць новы функцыянал - наперад, але ўлічыце, што яна non-stable.
 
 Сеткавая і кэш-логіка працуе на агульным Rust-ядры [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core) (адзіным для Desktop, Android і iOS).
 

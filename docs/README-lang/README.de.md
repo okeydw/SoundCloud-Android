@@ -89,8 +89,6 @@ Hat ein Track ein Video, kannst du es statt des Covers oder als Vollbild-Hinterg
 
 <img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/b2fd15f7329a1a8544bf06f357b585dc22616c41/readme/full-and-lite-de.webp" width="100%" alt="Full und Lite" />
 
-Beide Versionen unterstützen eine sortierbare Warteschlange. Downloads und Playlists sind gemeinsam (derzeit Beta).
-
 ---
 
 <details>
@@ -178,7 +176,7 @@ Zum Bauen brauchst du JDK 17 und Android SDK 35:
 ./gradlew lintLiteDebug lintFullDebug
 ```
 
-Tags wie `vX.Y.Z` bauen und signieren beide APKs mit demselben Schlüssel. Tags mit Bindestrich (`v0.5.1-beta.1`) und `workflow_dispatch` erstellen ein Pre-Release ohne In-App-Hinweis.
+Tags wie `vX.Y.Z` bauen und signieren beide APKs mit demselben Schlüssel. Tags mit Bindestrich (`vx.y.z-beta.n`) sind Pre-Releases ohne In-App-Updatehinweis. Wenn du neue Funktionen testen willst, nur zu, beachte aber, dass sie non-stable sind.
 
 Netzwerk- und Cache-Logik laufen auf dem gemeinsamen Rust-Kern [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core) für Desktop, Android und iOS.
 

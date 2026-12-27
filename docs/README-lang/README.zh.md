@@ -89,8 +89,6 @@ SoundCloud Android 是基于 Kotlin、Jetpack Compose 和 Media3 的原生 Sound
 
 <img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/b2fd15f7329a1a8544bf06f357b585dc22616c41/readme/full-and-lite-zh.webp" width="100%" alt="Full 与 Lite" />
 
-两个版本都支持拖拽调整播放队列，下载和歌单互通（目前为测试阶段）。
-
 ---
 
 <details>
@@ -178,7 +176,7 @@ SoundCloud Android 是基于 Kotlin、Jetpack Compose 和 Media3 的原生 Sound
 ./gradlew lintLiteDebug lintFullDebug
 ```
 
-推送 `vX.Y.Z` 标签会用同一密钥构建并签名两个版本。带连字符的标签（`v0.5.1-beta.1`）和手动 `workflow_dispatch` 会发布预发布版本，不触发应用内更新弹窗。
+推送 `vX.Y.Z` 标签会用同一密钥构建并签名两个版本。带连字符的标签（`vx.y.z-beta.n`）为预发布版本（Pre-release），不触发应用内更新提示。如果你想测试新功能可以尝试，但请注意它属于非稳定版（non-stable）。
 
 网络与缓存逻辑基于桌面、Android 与 iOS 共用的 Rust 核心 [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core)。
 

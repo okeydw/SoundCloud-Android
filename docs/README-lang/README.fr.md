@@ -89,8 +89,6 @@ Si un morceau a un clip, il peut remplacer la pochette carrée ou s’afficher e
 
 <img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/b2fd15f7329a1a8544bf06f357b585dc22616c41/readme/full-and-lite-fr.webp" width="100%" alt="Full et Lite" />
 
-Les deux versions ont une file réorganisable. Téléchargements et playlists sont partagés (bêta).
-
 ---
 
 <details>
@@ -178,7 +176,7 @@ La compilation demande JDK 17 et Android SDK 35 :
 ./gradlew lintLiteDebug lintFullDebug
 ```
 
-Les tags `vX.Y.Z` compilent et signent les deux APK avec la même clé. Les tags avec tiret (`v0.5.1-beta.1`) et `workflow_dispatch` publient une préversion sans alerte dans l’appli.
+Les tags `vX.Y.Z` compilent et signent les deux APK avec la même clé. Les tags avec tiret (`vx.y.z-beta.n`) sont des préversions (Pre-release) sans notification de mise à jour dans l’appli. Si tu veux tester les nouveautés, fonce, mais garde en tête qu’elle est non-stable.
 
 Le réseau et le cache reposent sur le cœur Rust commun [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core) (Desktop, Android et iOS).
 

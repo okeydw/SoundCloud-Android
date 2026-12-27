@@ -89,8 +89,6 @@ Parçanın klibi varsa ayarlarda kare kapak yerine veya tam ekran arka plan olar
 
 <img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/b2fd15f7329a1a8544bf06f357b585dc22616c41/readme/full-and-lite-tr.webp" width="100%" alt="Full ve Lite" />
 
-İki sürümde de sürüklenebilir sıra bulunur. İndirmeler ve listeler ortaktır (şu an beta).
-
 ---
 
 <details>
@@ -178,7 +176,7 @@ Derlemek için JDK 17 ve Android SDK 35 gerekir:
 ./gradlew lintLiteDebug lintFullDebug
 ```
 
-`vX.Y.Z` etiketleri iki APK dosyasını aynı anahtarla imzalar. Tireli etiketler (`v0.5.1-beta.1`) ve `workflow_dispatch` uygulama içi bildirim göndermeden ön sürüm yayınlar.
+`vX.Y.Z` etiketleri iki APK dosyasını aynı anahtarla imzalar. Tireli etiketler (`vx.y.z-beta.n`) uygulama içi güncelleme bildirimi olmayan Pre-release sürümlerdir. Yeni özellikleri test etmek istersen deneyebilirsin, ancak non-stable olduğunu unutma.
 
 Ağ ve önbellek mantığı Desktop, Android ve iOS’ta ortak kullanılan Rust çekirdeği [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core) üzerinde çalışır.
 

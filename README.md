@@ -55,7 +55,7 @@ SoundCloud Android - нативный клиент SoundCloud на Kotlin, Jetpa
 ---
 
 <p align="center">
-<a href="https://github.com/okeydw/SoundCloud-Android/releases/latest"><img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/45c8c3c30c224f352a68093ec906ab422f903a65/readme/poster-ru.webp" width="100%" alt="Обзор SoundCloud Android: Волна, Shazam, Топ-чарты, клипы, стиль профиля, Итоги года, эквалайзер и 8D" /></a>
+<a href="https://github.com/okeydw/SoundCloud-Android/releases/latest"><img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/poster-ru.webp" width="100%" alt="Обзор SoundCloud Android: Волна, Shazam, Топ-чарты, клипы, стиль профиля, Итоги года, эквалайзер и 8D" /></a>
 </p>
 
 ---
@@ -75,19 +75,19 @@ SoundCloud Android - нативный клиент SoundCloud на Kotlin, Jetpa
 
 ### Живой текст песен
 
-<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/45c8c3c30c224f352a68093ec906ab422f903a65/readme/live-lyrics.webp" width="100%" alt="Живой синхронизированный текст песен в SoundCloud Android" />
+<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/live-lyrics.webp" width="100%" alt="Живой синхронизированный текст песен в SoundCloud Android" />
 
 Подсветка работает по буквам, по словам или целой строкой. Если текста нет, его можно найти через LRCLIB, поправить тайминги и сохранить у себя.
 
 ### Клипы прямо в плеере
 
-<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/45c8c3c30c224f352a68093ec906ab422f903a65/readme/live-clips.webp" width="100%" alt="Клипы на месте обложки и на весь фон плеера в SoundCloud Android" />
+<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/live-clips.webp" width="100%" alt="Клипы на месте обложки и на весь фон плеера в SoundCloud Android" />
 
 Если у трека есть клип, в настройках можно выбрать, где его показывать: вместо квадратной обложки или фоном на весь экран плеера.
 
 ### Full и Lite
 
-<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/45c8c3c30c224f352a68093ec906ab422f903a65/readme/full-and-lite.webp" width="100%" alt="Сравнение SoundCloud Full и SoundCloud Lite" />
+<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/full-and-lite.webp" width="100%" alt="Сравнение SoundCloud Full и SoundCloud Lite" />
 
 В обеих версиях работает очередь с перетаскиванием треков. Загрузки и плейлисты между ними общие (пока в бете).
 
@@ -103,17 +103,13 @@ SoundCloud Android - нативный клиент SoundCloud на Kotlin, Jetpa
 | Волна и Звуковой отпечаток | нет | да |
 | Встроенный Shazam и Топ-чарты | нет | да |
 | Тексты песен и клипы в плеере | частично | да |
-| Качество HQ | да | да |
-| Качество UQ | нет | да (Star) |
 | 10-полосный эквалайзер, скорость и тон | нет | да |
 | Звуковые сцены (8D, реверб, усиление баса) | нет | да (Star) |
-| Выделенный сервер | нет | да (Star) |
 | Офлайн-библиотека и кэш | подписка | да |
 | Итоги года | частично | да (доп. темы - Star) |
 | Импорт Spotify, Яндекс Музыки, YouTube и ВК | нет | да |
 | Темы и RGB-палитра | нет | да |
 | Оформление профиля (ник, аура) | нет | да (Star) |
-| Суперлайки | нет | до 10 (безлимит - Star) |
 | Discord Rich Presence | нет | да |
 
 </details>
@@ -184,9 +180,7 @@ SoundCloud Android - нативный клиент SoundCloud на Kotlin, Jetpa
 
 Тег `vX.Y.Z` собирает и подписывает обе версии одним ключом. Теги с дефисом (`v0.5.1-beta.1`) и ручной `workflow_dispatch` публикуют Pre-release без уведомления об обновлении в приложении.
 
-Скриншоты и баннеры лежат в ветке [`release-media`](https://github.com/okeydw/SoundCloud-Android/tree/release-media) (`readme/`, `0.5.1/`, `archive/`).
-
-Rust-крейты: `sc-api` ходит в API, `sc-net` выбирает релей, `sc-store` хранит страницы лайков и истории. Протокол входа по QR: [qr-link-protocol.md](https://github.com/zxcloli666/SoundCloud-Desktop/blob/main/docs/qr-link-protocol.md).
+Сетевая и кэш-логика работает на общем Rust-ядре [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core) (едином для Desktop, Android и iOS).
 
 Список изменений по версиям в [CHANGELOG.md](CHANGELOG.md).
 

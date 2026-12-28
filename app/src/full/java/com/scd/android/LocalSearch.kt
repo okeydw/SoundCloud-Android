@@ -48,20 +48,7 @@ class LocalFilter {
     }
 }
 
-fun filterTracks(list: List<Track>, query: String): List<Track> {
-    val terms = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    if (terms.isEmpty()) return list
-    return list.filter { t ->
-        val hay = buildString {
-            append(t.title.lowercase())
-            append(' ')
-            append(t.user?.username?.lowercase().orEmpty())
-            append(' ')
-            append(t.genre?.lowercase().orEmpty())
-        }
-        terms.all { hay.contains(it) }
-    }
-}
+fun filterTracks(list: List<Track>, query: String): List<Track> = filterTracksFast(list, query)
 
 @Composable
 fun LocalSearchOrb(filter: LocalFilter) {

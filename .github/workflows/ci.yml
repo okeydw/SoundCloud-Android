@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'dev/**']
+    branches: [main, 'dev/**', crates/android]
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -19,13 +19,11 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      CHECKS_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[checks only]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -33,13 +31,29 @@ jobs:
         with:
           packages: platform-tools
 
+      - name: Cache Android NDK and CMake
+        id: ndk-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/ndk/30.0.15729638
+            ${{ env.ANDROID_HOME }}/cmake/4.1.2
+          key: android-ndk-30.0.15729638-cmake-4.1.2
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/core -> target
+          key: android-core
+
       - name: SoundCloud Core toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build clang libclang-dev
           rustup toolchain install 1.99.1 --profile minimal
           rustup target add --toolchain 1.99.1 aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
-          sdkmanager 'ndk;30.0.15729638' 'cmake;4.1.2'
+          if [ "${{ steps.ndk-cache.outputs.cache-hit }}" != "true" ]; then
+            sdkmanager 'ndk;30.0.15729638' 'cmake;4.1.2'
+          fi
           cargo +1.99.1 test --locked --manifest-path native/core/Cargo.toml --lib
 
       - uses: actions/setup-java@v5
@@ -52,18 +66,6 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Lint baseline
-        if: hashFiles('app/lint-baseline.xml') == ''
-        run: ./gradlew updateLintBaseline
-
-      - name: Upload lint baseline
-        if: hashFiles('app/lint-baseline.xml') != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: lint-baseline
-          path: app/lint-baseline.xml
-          retention-days: 7
-
       - name: Lint
         run: |
           set -o pipefail
@@ -71,7 +73,7 @@ jobs:
 
       - name: Upload lint report
         uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.ref != 'refs/heads/crates/android'
         with:
           name: lint-report
           path: app/build/reports/lint-results-*.html
@@ -80,7 +82,7 @@ jobs:
       - name: Unit tests
         run: |
           set -o pipefail
-          ./gradlew testLiteDebugUnitTest testFullDebugUnitTest 2>&1 | tee -a gradle-out.log
+          ./gradlew :domain:test :core:testDebugUnitTest :ui-shared:testDebugUnitTest :app:testLiteDebugUnitTest :app:testFullDebugUnitTest 2>&1 | tee -a gradle-out.log
 
       - name: YouTube live check
         continue-on-error: true
@@ -94,7 +96,6 @@ jobs:
               for tc in ET.parse(f).getroot().iter('testcase'):
                   for bad in list(tc.findall('failure')) + list(tc.findall('error')):
                       lines.append('YT: TEST ' + tc.get('name') + ' ' + (bad.get('message') or '')[:300])
-                  out = tc.find('system-out')
               so = ET.parse(f).getroot().find('system-out')
               if so is not None and so.text:
                   lines += re.findall(r'YT: .*', so.text)
@@ -103,16 +104,32 @@ jobs:
           PY
 
       - name: Build debug APKs
-        if: env.CHECKS_ONLY != 'true'
         run: |
           set -o pipefail
           ./gradlew assembleLiteDebug assembleFullDebug --continue 2>&1 | tee -a gradle-out.log
 
       - name: Build release APKs (R8 check)
-        if: env.CHECKS_ONLY != 'true'
         run: |
           set -o pipefail
           ./gradlew assembleLiteRelease assembleFullRelease --continue 2>&1 | tee -a gradle-out.log
+
+      - name: Upload unsigned release APKs to dev prerelease
+        if: github.repository == 'okeydw/SoundCloud-Android-dev' && github.ref == 'refs/heads/crates/android'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for edition in full lite; do
+            dir="app/build/outputs/apk/$edition/release"
+            metadata="$dir/output-metadata.json"
+            version=$(jq -er '.elements[0].versionName' "$metadata")
+            build=$(jq -er '.elements[0].versionCode' "$metadata")
+            file=$(jq -er '.elements[0].outputFile' "$metadata")
+            [[ "$file" == *-unsigned.apk ]]
+            asset="$RUNNER_TEMP/SoundCloud-Android-$version-build.$build-$edition-release-unsigned.apk"
+            cp "$dir/$file" "$asset"
+            gh release upload "$version-build.$build" "$asset" --repo "$GITHUB_REPOSITORY" --clobber
+          done
 
       - name: Report build errors
         if: failure()
@@ -137,7 +154,7 @@ jobs:
           PY
 
       - name: Upload APK artifacts
-        if: env.CHECKS_ONLY != 'true'
+        if: github.ref != 'refs/heads/crates/android'
         uses: actions/upload-artifact@v4
         with:
           name: app-debug

@@ -106,15 +106,30 @@ fun AppRoot(controller: MediaController?) {
     }
 }
 
+private val artworkColorCache = object : LinkedHashMap<String, Color>(32, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Color>?): Boolean = size > 64
+}
+
 @Composable
 fun rememberArtworkColor(artworkUri: String?): Color {
     val context = LocalContext.current
     val dark = isAppDark()
     val fallback = MaterialTheme.colorScheme.surfaceVariant
-    var color by remember { mutableStateOf(fallback) }
+    val cacheKey = artworkUri?.let { "$it|$dark" }
+    val cached = remember(cacheKey) { cacheKey?.let { synchronized(artworkColorCache) { artworkColorCache[it] } } }
+    var color by remember(cacheKey, fallback) { mutableStateOf(cached ?: fallback) }
+    val saving = BatterySaver.active
 
-    LaunchedEffect(artworkUri, dark) {
-        if (artworkUri == null) {
+    LaunchedEffect(artworkUri, dark, saving) {
+        if (artworkUri == null || cacheKey == null) {
+            color = fallback
+            return@LaunchedEffect
+        }
+        if (cached != null) {
+            color = cached
+            return@LaunchedEffect
+        }
+        if (saving) {
             color = fallback
             return@LaunchedEffect
         }
@@ -136,7 +151,9 @@ fun rememberArtworkColor(artworkUri: String?): Color {
                 }
             }
         }.getOrNull()
-        color = extracted?.let { Color(it) } ?: fallback
+        val resolved = extracted?.let { Color(it) } ?: fallback
+        if (extracted != null) synchronized(artworkColorCache) { artworkColorCache[cacheKey] = resolved }
+        color = resolved
     }
     return color
 }
@@ -197,9 +214,13 @@ private fun LinkConfirmDialog(token: String, pull: Boolean, signedIn: Boolean, c
                 enabled = !busy,
                 onClick = {
                     busy = true
+                    val app = context.applicationContext
                     App.scope.launch {
-                        LinkClaims.claim(context, token, pull, controller)
-                        busy = false
+                        try {
+                            LinkClaims.claim(app, token, pull, controller)
+                        } finally {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { busy = false }
+                        }
                     }
                 },
             ) {
@@ -263,5 +284,7 @@ private fun LoginScreen() {
             Spacer(Modifier.height(8.dp))
             Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
+        Spacer(Modifier.height(16.dp))
+        QuickLoginBar(glass = false, onSignedIn = { sid -> SessionGuard.signIn(context, sid) })
     }
 }

@@ -38,12 +38,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,6 +89,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import coil.compose.AsyncImage
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -186,19 +193,28 @@ fun PlayerBar(controller: MediaController?, videoVisible: Boolean, onExpand: () 
 
 @Composable
 private fun MiniProgress() {
-    val dur = NowPlaying.duration
-    val progress = if (dur > 0) (NowPlaying.position.toFloat() / dur).coerceIn(0f, 1f) else 0f
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(durationMillis = 260, easing = LinearEasing),
-        label = "miniProgress",
-    )
+    val anim = remember(NowPlaying.urn) {
+        val dur = NowPlaying.duration
+        Animatable(if (dur > 0) (NowPlaying.position.toFloat() / dur).coerceIn(0f, 1f) else 0f)
+    }
+    LaunchedEffect(NowPlaying.urn) {
+        snapshotFlow {
+            val dur = NowPlaying.duration
+            if (dur > 0) (NowPlaying.position.toFloat() / dur).coerceIn(0f, 1f) else 0f
+        }.collectLatest { target ->
+            if (target < anim.value || target - anim.value > 0.1f) {
+                anim.snapTo(target)
+            } else {
+                anim.animateTo(target, tween(durationMillis = 260, easing = LinearEasing))
+            }
+        }
+    }
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
     val brush = accentBrush()
     Box(
         Modifier.fillMaxWidth().height(2.dp).drawWithContent {
             drawRect(track)
-            drawRect(brush, size = Size(size.width * animatedProgress, size.height))
+            drawRect(brush, size = Size(size.width * anim.value, size.height))
         },
     )
 }
@@ -301,9 +317,26 @@ fun NowPlayingScreen(
 
     var showLyrics by remember { mutableStateOf(false) }
     var showEq by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        NowPlaying.finePosition = true
+        onDispose { NowPlaying.finePosition = false }
+    }
     var showTogether by remember { mutableStateOf(false) }
     var showOutput by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf<Track?>(null) }
+    var artistChoices by remember(currentUrn) { mutableStateOf<List<TrackArtistLink>?>(null) }
+
+    fun openArtistTarget(target: ArtistDestination) {
+        when (target) {
+            is ArtistDestination.Profile -> onOpenArtist(target.urn)
+            is ArtistDestination.Catalog -> {
+                onClose()
+                target.open()
+            }
+        }
+    }
 
     var fullTrack by remember(currentUrn) { mutableStateOf<Track?>(null) }
     var streamHost by remember(currentUrn) { mutableStateOf<String?>(null) }
@@ -356,12 +389,21 @@ fun NowPlayingScreen(
     val waveform = rememberTrackWaveform(currentUrn, waveformUrl)
 
     val background = MaterialTheme.colorScheme.background
-    val tintTarget = rememberArtworkColor(artworkUri)
-    val tint by animateColorAsState(tintTarget, tween(800), label = "playerTint")
-    val topColor = tint.copy(alpha = 0.65f).compositeOver(background)
+    val useAppBackground = !isAppDark() || (Prefs.backgroundImage != null && Prefs.playerBackgroundImage) || Prefs.bgColor1 != 0
 
     val offsetY = remember { Animatable(0f) }
     val preview = rememberQueuePreview(controller)
+    val queueCount = controller.mediaItemCount
+    val queueCurrent = preview.currentIndex
+    val upcomingQueueArt = remember(queueCurrent, queueCount, NowPlaying.urn) {
+        if (queueCount <= 0 || queueCurrent !in 0 until queueCount) emptyList()
+        else {
+            val from = (queueCurrent - 1).coerceAtLeast(0)
+            val to = (queueCurrent + QUEUE_ART_PRELOAD_STEPS).coerceAtMost(queueCount - 1)
+            (from..to).map { idx -> controller.getMediaItemAt(idx).mediaMetadata.artworkUri?.toString() }
+        }
+    }
+    PreloadQueueArtwork(upcomingQueueArt, 42.dp)
     val swipe = rememberTrackSwipeFade(preview)
 
 
@@ -406,7 +448,18 @@ fun NowPlayingScreen(
                                 )
                             )
                     )
+                } else if (useAppBackground) {
+                    Box(Modifier.fillMaxSize().background(background)) {
+                        AppBackground(
+                            showImage = Prefs.playerBackgroundImage,
+                            blurRadiusOverride = Prefs.effectivePlayerBgBlurRadius,
+                            dimOverride = Prefs.effectivePlayerBgDim,
+                        )
+                    }
                 } else {
+                    val tintTarget = rememberArtworkColor(artworkUri)
+                    val tint by animateColorAsState(tintTarget, tween(800), label = "playerTint")
+                    val topColor = tint.copy(alpha = 0.65f).compositeOver(background)
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -456,7 +509,17 @@ fun NowPlayingScreen(
                         IconButton(onClick = onClose, modifier = Modifier.artworkHalo(immersive, titleColor)) {
                             Icon(painterResource(R.drawable.ic_chevron_down), iconLabel(R.drawable.ic_chevron_down), tint = titleColor)
                         }
-                        Spacer(Modifier.weight(1f))
+                        Row(
+                            Modifier.weight(1f).height(48.dp).clip(CircleShape).clickable { showQueue = true }
+                                .padding(horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_queue_next), null, tint = titleColor, modifier = Modifier.size(22.dp))
+                            Text(stringResource(R.string.browser_queue), color = titleColor,
+                                style = MaterialTheme.typography.titleSmall.overArtwork(immersive, titleColor),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                         IconButton(onClick = { showSleep = true }) {
                             Icon(
                                 painterResource(R.drawable.ic_timer),
@@ -466,23 +529,6 @@ fun NowPlayingScreen(
                             )
                         }
                         if (hasTrack) {
-                            IconButton(onClick = {
-                                val url = controller.currentMediaItem?.toTrackOrNull()?.permalink_url
-                                if (url != null) {
-                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(android.content.Intent.EXTRA_TEXT, url)
-                                    }
-                                    context.startActivity(android.content.Intent.createChooser(send, null))
-                                } else {
-                                    android.widget.Toast.makeText(
-                                        context, context.getString(networkErrorText()),
-                                        android.widget.Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                            }) {
-                                Icon(painterResource(R.drawable.ic_share), iconLabel(R.drawable.ic_share), tint = titleColor, modifier = Modifier.size(20.dp))
-                            }
                             IconButton(
                                 enabled = !Playback.radioBusy,
                                 onClick = {
@@ -508,19 +554,14 @@ fun NowPlayingScreen(
                             ) {
                                 Icon(painterResource(R.drawable.ic_mix), iconLabel(R.drawable.ic_mix), tint = if (Playback.radioBusy || NowPlaying.autoContinue && LocalRadio.trackRadioSeed != null) MaterialTheme.colorScheme.primary else titleColor, modifier = Modifier.size(22.dp))
                             }
-                            Box {
-                                var menuOpen by remember { mutableStateOf(false) }
-                                IconButton(onClick = { menuOpen = true }) {
-                                    Icon(painterResource(R.drawable.ic_plus), iconLabel(R.drawable.ic_plus), tint = titleColor)
-                                }
-                                controller.currentMediaItem?.toTrackOrNull()?.let { track ->
-                                    AddToPlaylistMenu(
-                                        expanded = menuOpen,
-                                        track = track,
-                                        onDismiss = { menuOpen = false },
-                                    )
-                                }
-                            }
+                            PlayerMenu(
+                                track = fullTrack ?: controller.currentMediaItem?.toTrackOrNull(),
+                                tint = titleColor,
+                                queue = { showQueue = true },
+                                add = { picking = it },
+                                output = { showOutput = true },
+                                together = { showTogether = true },
+                            )
                         }
                     }
 
@@ -626,15 +667,8 @@ fun NowPlayingScreen(
                                     color = subColor,
                                     enabled = !Prefs.offline && swipe.window == null,
                                     fallbackName = md.artist?.toString().orEmpty(),
-                                    onOpen = { target ->
-                                        when (target) {
-                                            is ArtistDestination.Profile -> onOpenArtist(target.urn)
-                                            is ArtistDestination.Catalog -> {
-                                                onClose()
-                                                target.open()
-                                            }
-                                        }
-                                    },
+                                    onOpen = ::openArtistTarget,
+                                    onPickMultiple = { artistChoices = it },
                                 )
                             } else {
                                 Text(
@@ -707,24 +741,6 @@ fun NowPlayingScreen(
                             if (!Prefs.offline || YouTubeImport.isYouTube(currentUrn)) {
                                 IconButton(onClick = { showLyrics = true }) {
                                     Icon(painterResource(R.drawable.ic_lyrics), iconLabel(R.drawable.ic_lyrics), tint = subColor, modifier = Modifier.size(22.dp))
-                                }
-                            }
-                            IconButton(onClick = { showOutput = true }) {
-                                Icon(
-                                    painterResource(R.drawable.ic_speaker),
-                                    stringResource(R.string.output_title),
-                                    tint = if (Prefs.audioOutput != AudioOutput.AUTO) MaterialTheme.colorScheme.primary else subColor,
-                                    modifier = Modifier.size(21.dp),
-                                )
-                            }
-                            if (!Prefs.offline) {
-                                IconButton(onClick = { showTogether = true }) {
-                                    Icon(
-                                        painterResource(R.drawable.ic_together),
-                                        stringResource(R.string.together_title),
-                                        tint = if (Together.room != null) MaterialTheme.colorScheme.primary else subColor,
-                                        modifier = Modifier.size(21.dp),
-                                    )
                                 }
                             }
                             IconButton(onClick = { showEq = true }) {
@@ -830,6 +846,18 @@ fun NowPlayingScreen(
         }
     }
 
+    if (showQueue) PlayerQueueDialog(controller) { showQueue = false }
+    picking?.let { track -> PlaylistPickDialog(track) { picking = null } }
+    artistChoices?.let { list ->
+        ArtistPickerBottomSheet(
+            artists = list,
+            onDismiss = { artistChoices = null },
+            onSelect = { dest ->
+                artistChoices = null
+                openArtistTarget(dest)
+            },
+        )
+    }
     val urnForExtras = currentUrn
     if (showLyrics && urnForExtras != null) {
         LyricsSheet(
@@ -843,16 +871,110 @@ fun NowPlayingScreen(
     if (showSleep) SleepTimerDialog(onDismiss = { showSleep = false })
     if (showTogether) TogetherDialog(onDismiss = { showTogether = false })
     if (showEq) {
-        androidx.compose.ui.window.Dialog(onDismissRequest = { showEq = false }) {
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(
-                    Modifier
-                        .padding(20.dp)
-                        .verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                ) {
-                    SpeedPitchPanel()
-                    Spacer(Modifier.height(20.dp))
-                    EqualizerPanel()
+        Dialog(
+            onDismissRequest = { showEq = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 680.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Column(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.equalizer),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = { showEq = false }) {
+                            Icon(painterResource(R.drawable.ic_clear), stringResource(R.string.cancel))
+                        }
+                    }
+                    Column(
+                        Modifier
+                            .padding(start = 18.dp, end = 18.dp, bottom = 18.dp, top = 6.dp)
+                            .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    ) {
+                        EqualizerPanel()
+                        Spacer(Modifier.height(20.dp))
+                        SpeedPitchPanel()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ArtistPickerBottomSheet(
+    artists: List<TrackArtistLink>,
+    onDismiss: () -> Unit,
+    onSelect: (ArtistDestination) -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+            Text(
+                stringResource(R.string.search_artists),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                items(artists.size) { index ->
+                    val item = artists[index]
+                    val dest = item.destination ?: return@items
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(dest) }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (item.avatarUrl.isNullOrBlank()) {
+                                Icon(
+                                    painterResource(R.drawable.ic_user),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            } else {
+                                AsyncImage(
+                                    model = Api.artworkUrl(item.avatarUrl, "t120x120"),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                item.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                stringResource(R.string.artist_label),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -875,55 +997,43 @@ private fun StreamChip(text: String, color: Color) {
 }
 
 @Composable
-fun AddToPlaylistMenu(expanded: Boolean, track: Track, onDismiss: () -> Unit) {
+private fun PlayerMenu(
+    track: Track?,
+    tint: Color,
+    queue: () -> Unit,
+    add: (Track) -> Unit,
+    output: () -> Unit,
+    together: () -> Unit,
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var showCreate by remember { mutableStateOf(false) }
-
-    fun addTo(urn: String) {
-        val added = LocalPlaylists.add(urn, track)
-        android.widget.Toast.makeText(
-            context,
-            context.getString(if (added) R.string.added else R.string.playlist_already_has),
-            android.widget.Toast.LENGTH_SHORT,
-        ).show()
-    }
-
-    androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        val list = LocalPlaylists.visible
-        if (list.isNotEmpty()) {
-            androidx.compose.material3.Text(
-                stringResource(R.string.add_to_playlist),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+    var open by remember(NowPlaying.urn) { mutableStateOf(false) }
+    val accent = MaterialTheme.colorScheme.primary
+    val customOutput = Prefs.audioOutput != AudioOutput.AUTO
+    val inRoom = Together.room != null
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.cd_more),
+                tint = if (customOutput || inRoom) accent else tint)
         }
-        list.forEach { pl ->
-            androidx.compose.material3.DropdownMenuItem(
-                text = { androidx.compose.material3.Text(pl.title) },
-                trailingIcon = if (pl.syncing) {
-                    { Icon(painterResource(R.drawable.ic_refresh), stringResource(R.string.playlist_syncing), Modifier.size(14.dp)) }
-                } else null,
-                onClick = {
-                    onDismiss()
-                    addTo(pl.id)
-                },
-            )
-        }
-        androidx.compose.material3.DropdownMenuItem(
-            text = { androidx.compose.material3.Text(stringResource(R.string.new_playlist)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(18.dp)) },
-            onClick = {
-                onDismiss()
-                showCreate = true
-            },
-        )
-    }
-
-    if (showCreate) {
-        CreatePlaylistDialog(onDismiss = { showCreate = false }) { title, private ->
-            LocalPlaylists.create(title, private, listOf(track))
-            android.widget.Toast.makeText(context, context.getString(R.string.added), android.widget.Toast.LENGTH_SHORT).show()
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            @Composable
+            fun action(icon: Int, title: Int, active: Boolean = false, onClick: () -> Unit) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(title)) },
+                    leadingIcon = {
+                        Icon(painterResource(icon), null, Modifier.size(20.dp),
+                            tint = if (active) accent else MaterialTheme.colorScheme.onSurfaceVariant)
+                    },
+                    onClick = { open = false; onClick() },
+                )
+            }
+            action(R.drawable.ic_queue_next, R.string.browser_queue, onClick = queue)
+            if (track != null) action(R.drawable.ic_plus, R.string.add_to_playlist) { add(track) }
+            (track?.permalink_url ?: NowPlaying.trackLink)?.takeIf { it.isNotBlank() }?.let { url ->
+                action(R.drawable.ic_share, R.string.cd_share) { shareText(context, url) }
+            }
+            action(R.drawable.ic_speaker, R.string.output_title, customOutput, output)
+            if (!Prefs.offline) action(R.drawable.ic_together, R.string.together_title, inRoom, together)
         }
     }
 }

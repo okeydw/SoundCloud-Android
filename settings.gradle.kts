@@ -13,4 +13,7 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "SoundCloud-Android"
+include(":domain")
+include(":core")
+include(":ui-shared")
 include(":app")

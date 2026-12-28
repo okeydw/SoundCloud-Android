@@ -175,6 +175,22 @@ fun LibraryScreen(
             }
 
             val printLikes = Library.soundprint
+            val visibleLocal = LocalPlaylists.visible
+            val likedAll = Library.likedPlaylists
+            val albums = remember(visibleLocal) { visibleLocal.filter { it.savedAlbum } }
+            val remoteAlbums = remember(likedAll, albums) {
+                likedAll.distinctBy { it.urn }.filter { pl -> pl.isAlbum && albums.none { it.source == "album:${pl.urn}" } }
+            }
+            val sortedAlbums = remember(albums, remoteAlbums) {
+                (albums.map { it.asPlaylist() } + remoteAlbums).sortedByDescending { Prefs.playlistPinned(it.urn) }
+            }
+            val ownPlaylists = remember(visibleLocal) {
+                visibleLocal.filterNot { it.savedAlbum }.sortedByDescending { Prefs.playlistPinned(it.asPlaylist().urn) }
+            }
+            val likedPlaylists = remember(likedAll) {
+                likedAll.filterNot { it.isAlbum }.distinctBy { it.urn }.sortedByDescending { Prefs.playlistPinned(it.urn) }
+            }
+            val likedArtists = remember(LikedArtists.artists) { LikedArtists.artists.distinctBy { it.urn } }
             LiteList {
                 if (printLikes.isNotEmpty()) {
                     item {
@@ -202,17 +218,15 @@ fun LibraryScreen(
                         Text(stringResource(R.string.catalog_waiting), Modifier.padding(16.dp))
                     }
                 }
-                val albums = LocalPlaylists.visible.filter { it.savedAlbum }
-                val remoteAlbums = Library.likedPlaylists.distinctBy { it.urn }.filter { pl -> pl.isAlbum && albums.none { it.source == "album:${pl.urn}" } }
-                if (albums.isNotEmpty() || remoteAlbums.isNotEmpty()) {
+                if (sortedAlbums.isNotEmpty()) {
                     item { Text(stringResource(R.string.search_albums), Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
-                    items((albums.map { it.asPlaylist() } + remoteAlbums).sortedByDescending { Prefs.playlistPinned(it.urn) }, key = { "album:" + it.urn }) { p ->
+                    items(sortedAlbums, key = { "album:" + it.urn }) { p ->
                         LibRow(R.drawable.ic_album, p.title, playlist = p) {
                             view = LibView.PlaylistView(p.urn, p.title, LocalPlaylists.owns(p.urn))
                         }
                     }
                 }
-                items(LocalPlaylists.visible.filterNot { it.savedAlbum }.sortedByDescending { Prefs.playlistPinned(it.asPlaylist().urn) }, key = { "own:" + it.id }) { p ->
+                items(ownPlaylists, key = { "own:" + it.id }) { p ->
                     LibRow(
                         R.drawable.ic_music,
                         p.title,
@@ -224,7 +238,7 @@ fun LibraryScreen(
                         view = LibView.PlaylistView(p.id, p.title)
                     }
                 }
-                items((Library.likedPlaylists.filterNot { it.isAlbum }.distinctBy { it.urn }).sortedByDescending { Prefs.playlistPinned(it.urn) }, key = { "liked:" + it.urn }) { p ->
+                items(likedPlaylists, key = { "liked:" + it.urn }) { p ->
                     LibRow(
                         R.drawable.ic_music,
                         p.title,
@@ -234,7 +248,7 @@ fun LibraryScreen(
                         view = LibView.PlaylistView(p.urn, p.title, owned = false)
                     }
                 }
-                items(LikedArtists.artists.distinctBy { it.urn }, key = { "artist:" + it.urn }) { a ->
+                items(likedArtists, key = { "artist:" + it.urn }) { a ->
                     LibRow(
                         R.drawable.ic_user,
                         a.username,

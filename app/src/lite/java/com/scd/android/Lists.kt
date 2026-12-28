@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -65,6 +67,7 @@ fun TileGrid(
     tiles: List<Track>,
     topPadding: Dp = 0.dp,
     onLoadMore: (() -> Unit)? = null,
+    ranked: Boolean = false,
     onPlay: (Track) -> Unit,
 ) {
     if (tiles.isEmpty()) {
@@ -93,7 +96,7 @@ fun TileGrid(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalItemSpacing = 8.dp,
     ) {
-        itemsIndexed(tiles) { index, track ->
+        itemsIndexed(tiles, key = { i, t -> "${t.urn}:$i" }, contentType = { _, _ -> "tile" }) { index, track ->
             val ratio = when (Math.floorMod(track.urn.hashCode() + index, 5)) {
                 0 -> 1.6f
                 1 -> 0.7f
@@ -101,7 +104,7 @@ fun TileGrid(
                 3 -> 0.85f
                 else -> 1f
             }
-            val isCurrent = NowPlaying.urn == track.urn
+            val isCurrent by remember(track.urn) { derivedStateOf { NowPlaying.urn == track.urn } }
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -116,6 +119,24 @@ fun TileGrid(
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
                 )
+                if (ranked) {
+                    val rank = index + 1
+                    Box(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(if (rank <= 3) MaterialTheme.colorScheme.primary.copy(alpha = 0.92f) else Color.Black.copy(alpha = 0.65f))
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            "#$rank",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
                 if (isCurrent) {
                     Box(
                         Modifier
@@ -178,13 +199,14 @@ fun TrackList(
     val listState = rememberLazyListState()
     InfiniteScroll(listState, canLoadMore, loading, tracks.size, onLoadMore)
     val uniqueTracks = remember(tracks) { tracks.distinctBy { it.urn } }
+    PreloadListArtwork(listState, uniqueTracks.size, 52.dp) { uniqueTracks.getOrNull(it)?.artModel("t120x120") }
 
     LiteList(
         state = listState,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = topPadding),
     ) {
         items(uniqueTracks, key = { it.urn }) { track ->
-            val unavailable = dimUndownloaded && !Downloads.isDownloaded(track.urn)
+            val unavailable = remember(track.urn, Downloads.downloaded, dimUndownloaded) { dimUndownloaded && !Playback.offlineReady(track) }
             TrackRow(
                 track = track,
                 onClick = { onPlay(track) },
@@ -350,23 +372,6 @@ fun PlaylistCardList(
 }
 
 @Composable
-fun StarTag() {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = 5.dp, vertical = 1.dp),
-    ) {
-        Text(
-            "★ " + stringResource(R.string.star_badge),
-            color = MaterialTheme.colorScheme.onPrimary,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-        )
-    }
-}
-
-@Composable
 fun TrackArtwork(
     url: Any?,
     size: androidx.compose.ui.unit.Dp,
@@ -412,7 +417,8 @@ fun TrackRow(
 ) {
     var menu by remember { mutableStateOf(false) }
     if (menu) TrackMenuDialog(track, onDismiss = { menu = false }, onPlay = onClick, onRemove = onRemove)
-    val isCurrent = NowPlaying.urn == track.urn
+    val isCurrent by remember(track.urn) { derivedStateOf { NowPlaying.urn == track.urn } }
+    val ambientLoops = Prefs.effectiveAmbientLoops()
     val accent = MaterialTheme.colorScheme.primary
     val dim = dimmed || (track.unavailable && !Prefs.playBlocked)
     val rowAlpha = if (dim) 0.4f else 1f
@@ -467,11 +473,11 @@ fun TrackRow(
                 Text(
                     track.displayTitle,
                     maxLines = 1,
-                    overflow = if (isCurrent) TextOverflow.Clip else TextOverflow.Ellipsis,
-                    softWrap = !isCurrent,
+                    overflow = if (isCurrent && ambientLoops) TextOverflow.Clip else TextOverflow.Ellipsis,
+                    softWrap = !(isCurrent && ambientLoops),
                     fontWeight = FontWeight.Medium,
                     color = if (isCurrent) accent else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f, fill = false).then(if (isCurrent) Modifier.basicMarquee() else Modifier),
+                    modifier = Modifier.weight(1f, fill = false).then(if (isCurrent && ambientLoops) Modifier.basicMarquee() else Modifier),
                 )
             }
             TrackArtistNames(
@@ -520,7 +526,7 @@ fun TrackRow(
 
 @Composable
 fun EqualizerBars(playing: Boolean, color: Color) {
-    if (!playing) {
+    if (!playing || !Prefs.effectiveAmbientLoops()) {
         Row(
             Modifier.size(20.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -553,8 +559,17 @@ fun EqualizerBars(playing: Boolean, color: Color) {
             Box(
                 Modifier
                     .width(3.dp)
-                    .fillMaxHeight(if (playing) h.value else 0.3f)
-                    .background(color, RoundedCornerShape(1.dp)),
+                    .fillMaxHeight()
+                    .drawBehind {
+                        val barH = size.height * h.value
+                        val top = (size.height - barH) / 2f
+                        drawRoundRect(
+                            color,
+                            topLeft = androidx.compose.ui.geometry.Offset(0f, top),
+                            size = androidx.compose.ui.geometry.Size(size.width, barH),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()),
+                        )
+                    },
             )
         }
     }

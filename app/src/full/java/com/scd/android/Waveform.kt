@@ -12,7 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -88,25 +88,29 @@ fun Waveform(
                         }
                 } else Modifier,
             )
-            .drawBehind {
+            .drawWithCache {
                 val barsH = height.toPx()
                 val gap = 2.dp.toPx()
-                val frac = (if (drag >= 0f) drag else progress()).coerceIn(0f, 1f)
-                val cut = size.width * frac
-                bars(samples, muted, barsH, gap, false)
-                if (glow) {
-                    clipRect(right = cut) {
-                        bars(glowSamples, p.glowStrong.copy(alpha = 0.35f), barsH, 0f, false)
+                val accentBrush = if (p.gradient) Brush.horizontalGradient(listOf(p.accent, p.accent2), endX = size.width) else null
+                val fade = if (reflection) Brush.verticalGradient(listOf(muted.copy(alpha = 0.22f), Color.Transparent), startY = barsH, endY = size.height) else null
+                val accentFade = if (reflection) Brush.verticalGradient(listOf(p.accent.copy(alpha = 0.3f), Color.Transparent), startY = barsH, endY = size.height) else null
+                onDrawBehind {
+                    val frac = (if (drag >= 0f) drag else progress()).coerceIn(0f, 1f)
+                    val cut = size.width * frac
+                    bars(samples, muted, barsH, gap, false)
+                    if (glow) {
+                        clipRect(right = cut) {
+                            bars(glowSamples, p.glowStrong.copy(alpha = 0.35f), barsH, 0f, false)
+                        }
                     }
-                }
-                clipRect(right = cut) {
-                    bars(samples, p.accent, barsH, gap, false, if (p.gradient) Brush.horizontalGradient(listOf(p.accent, p.accent2), endX = size.width) else null)
-                }
-                if (reflection) {
-                    val fade = Brush.verticalGradient(listOf(muted.copy(alpha = 0.22f), Color.Transparent), startY = barsH, endY = size.height)
-                    bars(samples, muted, barsH, gap, true, fade)
                     clipRect(right = cut) {
-                        bars(samples, p.accent, barsH, gap, true, Brush.verticalGradient(listOf(p.accent.copy(alpha = 0.3f), Color.Transparent), startY = barsH, endY = size.height))
+                        bars(samples, p.accent, barsH, gap, false, accentBrush)
+                    }
+                    if (reflection) {
+                        bars(samples, muted, barsH, gap, true, fade)
+                        clipRect(right = cut) {
+                            bars(samples, p.accent, barsH, gap, true, accentFade)
+                        }
                     }
                 }
             },

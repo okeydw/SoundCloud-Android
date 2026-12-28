@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -67,6 +68,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -96,8 +103,20 @@ fun PlayerGlass(controller: MediaController, onClose: () -> Unit) {
     var showQueue by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<Track?>(null) }
+    var artistChoices by remember(urn) { mutableStateOf<List<TrackArtistLink>?>(null) }
     val dragY = remember { Animatable(0f) }
     val preview = rememberQueuePreview(controller)
+    val queueCount = controller.mediaItemCount
+    val queueCurrent = preview.currentIndex
+    val upcomingQueueArt = remember(queueCurrent, queueCount, NowPlaying.urn) {
+        if (queueCount <= 0 || queueCurrent !in 0 until queueCount) emptyList()
+        else {
+            val from = (queueCurrent - 1).coerceAtLeast(0)
+            val to = (queueCurrent + QUEUE_ART_PRELOAD_STEPS).coerceAtMost(queueCount - 1)
+            (from..to).map { idx -> controller.getMediaItemAt(idx).mediaMetadata.artworkUri?.toString() }
+        }
+    }
+    PreloadQueueArtwork(upcomingQueueArt, 40.dp)
     val swipe = rememberTrackSwipeFade(preview)
     val heart = remember(urn) { Animatable(0f) }
 
@@ -140,6 +159,8 @@ fun PlayerGlass(controller: MediaController, onClose: () -> Unit) {
             .clipToBounds()
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {},
     ) {
+        val showPlayerBg = Prefs.playerBackgroundImage
+        val playerArtTint = p.dark && p.bgColors == null && (!showPlayerBg || Prefs.backgroundImage == null)
         if (backgroundClip) {
             TrackCoverPager(swipe, preview, Modifier.fillMaxSize(), currentTrack()) { md ->
                 ImmersiveBackdrop(md.artworkUri?.toString())
@@ -150,14 +171,25 @@ fun PlayerGlass(controller: MediaController, onClose: () -> Unit) {
                 ImmersiveBackdrop(md.artworkUri?.toString())
             }
             ImmersiveVeil()
-        } else ArtBackdrop(art, artColor)
-        Box(
-            Modifier.fillMaxSize().drawBehind {
-                drawCircle(
-                    Brush.radialGradient(listOf(glow.copy(alpha = if (p.dark) 0.32f else 0.18f), Color.Transparent), center = Offset(size.width * 0.5f, size.height * 0.3f), radius = size.width * 0.9f),
-                    radius = size.width * 0.9f,
-                    center = Offset(size.width * 0.5f, size.height * 0.3f),
+        } else ArtBackdrop(
+            glow = artColor,
+            showBackgroundImage = showPlayerBg,
+            backgroundBlurRadiusOverride = Prefs.effectivePlayerBgBlurRadius,
+            backgroundDimOverride = Prefs.effectivePlayerBgDim,
+            active = !showLyrics,
+        )
+        if (backgroundClip || immersive || playerArtTint) Box(
+            Modifier.fillMaxSize().drawWithCache {
+                val center = Offset(size.width * 0.5f, size.height * 0.3f)
+                val radius = size.width * 0.9f
+                val brush = Brush.radialGradient(
+                    listOf(glow.copy(alpha = if (p.dark) 0.32f else 0.18f), Color.Transparent),
+                    center = center,
+                    radius = radius,
                 )
+                onDrawBehind {
+                    drawCircle(brush, radius = radius, center = center)
+                }
             },
         )
 
@@ -200,16 +232,21 @@ fun PlayerGlass(controller: MediaController, onClose: () -> Unit) {
                     Modifier
                         .weight(1f)
                         .padding(horizontal = 8.dp)
-                        .then(if (SleepTimer.active) Modifier.clickable { showSleep = true } else Modifier),
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { showQueue = true }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (SleepTimer.active) {
-                        SleepEyebrow()
+                        Box(Modifier.clickable { showSleep = true }) { SleepEyebrow() }
                     } else {
                         Eyebrow(stringResource(R.string.now_playing), color = p.text3)
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text(sourceLabel(controller), style = GlassType.small.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp).overArtwork(immersive, p.text), color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(sourceLabel(controller), style = GlassType.small.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp).overArtwork(immersive, p.text), color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Icon(painterResource(R.drawable.ic_chevron_down), null, tint = p.text3, modifier = Modifier.size(13.dp))
+                    }
                 }
                 IconOrb(R.drawable.ic_more_vert, stringResource(R.string.cd_more), modifier = Modifier.artworkHalo(immersive, p.text), size = 48.dp, onClick = { showMenu = true })
             }
@@ -220,7 +257,7 @@ fun PlayerGlass(controller: MediaController, onClose: () -> Unit) {
                 Box(
                     Modifier
                         .then(if (immersive) Modifier.fillMaxWidth().height(artSide) else Modifier.size(artSide))
-                        .then(if (immersive || !showCover) Modifier else Modifier.shadow(40.dp, RoundedCornerShape(30.dp), clip = false, ambientColor = glow, spotColor = glow))
+                        .then(if (immersive || !showCover || !fx.glow) Modifier else Modifier.shadow(40.dp, RoundedCornerShape(30.dp), clip = false, ambientColor = glow, spotColor = glow))
                         .pointerInput(urn, preview) {
                             val threshold = with(density) { 90.dp.toPx() }
                             detectHorizontalDragGestures(
@@ -293,6 +330,7 @@ fun PlayerGlass(controller: MediaController, onClose: () -> Unit) {
                                 onClose()
                                 target.open()
                             },
+                            onPickMultiple = { artistChoices = it },
                         )
                     } else {
                         Text(
@@ -404,12 +442,29 @@ fun PlayerGlass(controller: MediaController, onClose: () -> Unit) {
                         shareText(context, url)
                     }
                 }
-                NowPlaying.artistUrn?.let { a ->
-                    if (!Prefs.offline) {
-                        SheetAction(R.drawable.ic_user, stringResource(R.string.catalog_sc_profile)) {
-                            showMenu = false
-                            onClose()
-                            nav.push(Screen.ArtistS(a))
+                if (!Prefs.offline) {
+                    val menuArtists = t.artistLinks().navigable()
+                    when {
+                        menuArtists.size > 1 -> {
+                            SheetAction(R.drawable.ic_user, stringResource(R.string.search_artists)) {
+                                showMenu = false
+                                artistChoices = menuArtists
+                            }
+                        }
+                        menuArtists.size == 1 -> {
+                            val target = menuArtists.first().destination
+                            SheetAction(R.drawable.ic_user, stringResource(R.string.catalog_sc_profile)) {
+                                showMenu = false
+                                onClose()
+                                target?.open()
+                            }
+                        }
+                        else -> NowPlaying.artistUrn?.let { a ->
+                            SheetAction(R.drawable.ic_user, stringResource(R.string.catalog_sc_profile)) {
+                                showMenu = false
+                                onClose()
+                                nav.push(Screen.ArtistS(a))
+                            }
                         }
                     }
                 }
@@ -424,6 +479,21 @@ fun PlayerGlass(controller: MediaController, onClose: () -> Unit) {
     }
     if (showQueue) QueueSheet(controller, onDismiss = { showQueue = false })
     picking?.let { t -> PlaylistPickerSheet(t, onDismiss = { picking = null }) }
+    artistChoices?.let { list ->
+        GlassSheet({ artistChoices = null }, stringResource(R.string.search_artists), R.drawable.ic_user) {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                items(list.size, key = { i -> "${list[i].name}:$i" }, contentType = { "artist" }) { index ->
+                    val item = list[index]
+                    val dest = item.destination ?: return@items
+                    ArtistRowGlass(item.name, item.avatarUrl, stringResource(R.string.artist_label)) {
+                        artistChoices = null
+                        onClose()
+                        dest.open()
+                    }
+                }
+            }
+        }
+    }
     if (showLyrics && urn != null) {
         GlassLyricsSheet(urn = urn, controller = controller, onClose = { showLyrics = false })
     }
@@ -631,55 +701,119 @@ private fun androidx.compose.foundation.layout.RowScope.DockAction(
     }
 }
 
+private data class QueueEntry(val uid: Long, val item: androidx.media3.common.MediaItem)
+
 @Composable
 private fun QueueSheet(controller: MediaController, onDismiss: () -> Unit) {
     val p = LocalGlass.current
-    val count = controller.mediaItemCount
-    val current = controller.currentMediaItemIndex
-    val items = remember(count, current, NowPlaying.urn) {
-        (0 until count).map { i -> i to controller.getMediaItemAt(i) }
+    val haptic = LocalHapticFeedback.current
+    val guest = Together.isGuest
+    var nextUid by remember { mutableStateOf(1L) }
+    fun snapshot(): List<QueueEntry> {
+        val count = controller.mediaItemCount
+        return (0 until count).map { i -> QueueEntry(nextUid++, controller.getMediaItemAt(i)) }
     }
+    var entries by remember(controller) { mutableStateOf(snapshot()) }
+    var current by remember(controller) { mutableIntStateOf(controller.currentMediaItemIndex) }
+    var isDragging by remember { mutableStateOf(false) }
+
+    DisposableEffect(controller) {
+        val listener = object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                current = player.currentMediaItemIndex
+                if (!isDragging && events.contains(Player.EVENT_TIMELINE_CHANGED)) {
+                    val count = player.mediaItemCount
+                    val idsMatch = count == entries.size && (0 until count).all { player.getMediaItemAt(it).mediaId == entries[it].item.mediaId }
+                    if (!idsMatch) entries = snapshot()
+                }
+            }
+        }
+        controller.addListener(listener)
+        onDispose { controller.removeListener(listener) }
+    }
+
     val state = rememberLazyListState(initialFirstVisibleItemIndex = current.coerceAtLeast(0))
+    val reorder = rememberReorderableLazyListState(state) { from, to ->
+        if (guest) return@rememberReorderableLazyListState
+        val fromIdx = entries.indexOfFirst { it.uid == from.key }
+        val toIdx = entries.indexOfFirst { it.uid == to.key }
+        if (fromIdx < 0 || toIdx < 0 || fromIdx == toIdx) return@rememberReorderableLazyListState
+        entries = entries.toMutableList().apply { add(toIdx, removeAt(fromIdx)) }
+        controller.moveMediaItem(fromIdx, toIdx)
+        current = controller.currentMediaItemIndex
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    PreloadQueueScrollArtwork(state, entries.size, 40.dp) { idx ->
+        entries.getOrNull(idx)?.item?.mediaMetadata?.artworkUri?.toString()
+    }
     GlassSheet(onDismiss, stringResource(R.string.queue)) {
-        if (items.isEmpty()) {
+        if (entries.isEmpty()) {
             EmptyState(R.drawable.ic_music, stringResource(R.string.queue_empty))
         } else {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp), state = state) {
-                itemsIndexed(items, key = { _, it -> "q:" + it.first + ":" + it.second.mediaId }) { _, (i, item) ->
-                    val md = item.mediaMetadata
+                itemsIndexed(entries, key = { _, it -> it.uid }) { i, entry ->
+                    val md = entry.item.mediaMetadata
                     val isCurrent = i == current
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .then(if (isCurrent) Modifier.background(p.glow) else Modifier)
-                            .clickable {
-                                controller.seekTo(i, 0)
-                                controller.play()
-                            }
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(40.dp)) {
-                            Artwork(md.artworkUri?.toString(), Modifier.size(40.dp), corner = 10.dp)
-                            if (isCurrent) {
-                                Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
-                                    EqBars(NowPlaying.isPlaying, Color.White, Modifier.width(16.dp).height(14.dp))
+                    ReorderableItem(reorder, key = entry.uid) { dragging ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .then(
+                                    when {
+                                        dragging -> Modifier.background(p.fillTop).shadow(8.dp, RoundedCornerShape(14.dp))
+                                        isCurrent -> Modifier.background(p.glow)
+                                        else -> Modifier
+                                    },
+                                )
+                                .clickable(enabled = !guest) {
+                                    controller.seekTo(i, 0)
+                                    controller.play()
                                 }
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(md.formattedTitle, style = GlassType.rowTitle.copy(fontSize = 14.sp), color = if (isCurrent) p.accent else p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(md.artist?.toString() ?: "", style = GlassType.small, color = p.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (!isCurrent) {
+                                .padding(end = 8.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Box(
-                                Modifier.size(40.dp).clip(CircleShape).clickable { controller.removeMediaItem(i) },
+                                Modifier
+                                    .width(36.dp)
+                                    .height(44.dp)
+                                    .then(
+                                        if (!guest) {
+                                            Modifier.draggableHandle(
+                                                onDragStarted = {
+                                                    isDragging = true
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                },
+                                                onDragStopped = { isDragging = false },
+                                            )
+                                        } else Modifier,
+                                    ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(painterResource(R.drawable.ic_clear), stringResource(R.string.queue_remove), tint = p.text3, modifier = Modifier.size(16.dp))
+                                Icon(painterResource(R.drawable.ic_drag), stringResource(R.string.reorder_handle), tint = p.text3, modifier = Modifier.size(18.dp))
+                            }
+                            Box(Modifier.size(40.dp)) {
+                                Artwork(md.artworkUri?.toString(), Modifier.size(40.dp), corner = 10.dp)
+                                if (isCurrent) {
+                                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
+                                        EqBars(NowPlaying.isPlaying, Color.White, Modifier.width(16.dp).height(14.dp))
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(md.formattedTitle, style = GlassType.rowTitle.copy(fontSize = 14.sp), color = if (isCurrent) p.accent else p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(md.artist?.toString() ?: "", style = GlassType.small, color = p.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (!isCurrent && !guest) {
+                                Box(
+                                    Modifier.size(38.dp).clip(CircleShape).clickable { controller.removeMediaItem(i) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(painterResource(R.drawable.ic_clear), stringResource(R.string.queue_remove), tint = p.text3, modifier = Modifier.size(16.dp))
+                                }
                             }
                         }
                     }

@@ -47,7 +47,7 @@ fun PlaylistScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val sorting = rememberTrackSort(playlist.urn)
-    val ordered = sorting.tracks(tracks)
+    val ordered = remember(tracks, sorting.order) { sorting.tracks(tracks) }
     val liked = LikedPlaylists.isLiked(playlist.urn)
     val controller = LocalMediaController.current
 

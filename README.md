@@ -12,123 +12,105 @@
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="docs/icon.png" width="160px" />
+<img src="docs/icon.png" width="160px" alt="SoundCloud Android" />
 </a>
 </p>
 
 <h1 align="center">SoundCloud Android</h1>
 
 <p align="center">
-<b>[<a href="https://github.com/zxcloli666/SoundCloud-Desktop">Desktop версия</a>] · [<a href="https://github.com/okeydw/SoundCloud-iOS">iOS версия</a>]</b><br> 
 <b>Неофициальный клиент SoundCloud для Android</b><br>
 Волна · Плейлисты · Музыка офлайн
 </p>
 
 <p align="center">
-<a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=for-the-badge&logo=github&color=FF5500&label=VERSION" alt="Version"/>
-</a>
-
-<a href="https://github.com/okeydw/SoundCloud-Android/releases">
-<img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=for-the-badge&logo=github&color=FF5500&label=Downloads" alt="Downloads"/>
-</a>
-
-<a href="LICENSE">
-<img src="https://img.shields.io/badge/License-MIT-FF5500?style=for-the-badge" alt="License"/>
-</a>
+<a href="https://github.com/okeydw/SoundCloud-Android/releases/latest"><img src="https://img.shields.io/github/v/release/okeydw/SoundCloud-Android?style=for-the-badge&logo=github&color=FF5500&label=VERSION" alt="Version"/></a>
+<a href="https://github.com/okeydw/SoundCloud-Android/releases"><img src="https://img.shields.io/github/downloads/okeydw/SoundCloud-Android/total?style=for-the-badge&logo=github&color=FF5500&label=Downloads" alt="Downloads"/></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-FF5500?style=for-the-badge" alt="License"/></a>
 </p>
 
 <p align="center">
-<a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/badge/Скачать_APK-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Download APK"/>
-</a>
+<a href="https://github.com/zxcloli666/SoundCloud-Desktop"><img src="https://img.shields.io/badge/Desktop-777777?style=for-the-badge&logo=github&logoColor=white" alt="Desktop"/></a>
+<a href="https://github.com/okeydw/SoundCloud-Android/releases/latest"><img src="https://img.shields.io/badge/Скачать_APK-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Скачать APK"/></a>
+<a href="https://github.com/okeydw/SoundCloud-IOS"><img src="https://img.shields.io/badge/iOS-777777?style=for-the-badge&logo=apple&logoColor=white" alt="iOS"/></a>
 </p>
-
-![Обзор приложения · SoundCloud Android](docs/screenshots/soundcloud-android-overview.webp)
-
-## Клипы в иммерсивном плеере
-
-Включи клипы, и видео займёт место обложки или станет фоном плеера.
-
-![Клипы в иммерсивном плеере](docs/screenshots/full/immersive-video-player.gif)
-
-## Ещё экраны
-
-<table>
-<tr>
-<td width="50%"><a href="docs/screenshots/full/live-wave-player.jpg"><img src="docs/screenshots/overview/wave.webp" width="100%" alt="Волна в эфире" /></a><br><strong>Волна в эфире</strong></td>
-<td width="50%"><a href="docs/screenshots/full/music-discovery.jpg"><img src="docs/screenshots/overview/discovery.webp" width="100%" alt="Поиск по жанрам и артистам" /></a><br><strong>Поиск по жанрам и артистам</strong></td>
-</tr>
-<tr>
-<td width="50%"><a href="docs/screenshots/full/profile-playlists.jpg"><img src="docs/screenshots/overview/library.webp" width="100%" alt="Плейлисты и мини-плеер" /></a><br><strong>Плейлисты и мини-плеер</strong></td>
-<td width="50%"><a href="docs/screenshots/full/listening-statistics.jpg"><img src="docs/screenshots/overview/stats.webp" width="100%" alt="Статистика прослушивания" /></a><br><strong>Статистика прослушивания</strong></td>
-</tr>
-<tr>
-<td width="50%"><a href="docs/screenshots/full/appearance-settings.jpg"><img src="docs/screenshots/overview/appearance.webp" width="100%" alt="Оформление" /></a><br><strong>Оформление</strong></td>
-<td width="50%"><a href="docs/screenshots/full/equalizer.png"><img src="docs/screenshots/overview/equalizer.webp" width="100%" alt="Эквалайзер" /></a><br><strong>Эквалайзер</strong></td>
-</tr>
-</table>
-
-### Full / Lite
-
-![SoundCloud Full / SoundCloud Lite](docs/screenshots/overview/full-and-lite.webp)
-
-> Цвета фона, акцента и текста можно выбрать в RGB-палитре. В настройках оформления также доступны фоновое изображение и эффекты.
-
-<details>
-<summary>SoundCloud Full</summary>
 
 <p align="center">
-<a href="docs/screenshots/full/personal-wave.jpg"><img src="docs/screenshots/full/personal-wave.jpg" width="31%" alt="Волна" /></a>
-<a href="docs/screenshots/full/now-playing.jpg"><img src="docs/screenshots/full/now-playing.jpg" width="31%" alt="Плеер" /></a>
-<a href="docs/screenshots/full/profile-playlists.jpg"><img src="docs/screenshots/full/profile-playlists.jpg" width="31%" alt="Плейлисты" /></a>
+<a href="https://t.me/soundcloud_desktop"><b>Telegram</b></a> |
+<a href="https://discord.gg/Au3ebtfYu3"><b>Discord</b></a> |
+<a href="https://getsoundcloud.app/"><b>Сайт</b></a> |
+<a href="https://docs.getsoundcloud.app/"><b>Документация</b></a>
 </p>
-<p align="center">
-<a href="docs/screenshots/full/music-discovery.jpg"><img src="docs/screenshots/full/music-discovery.jpg" width="31%" alt="Поиск по жанрам" /></a>
-<a href="docs/screenshots/full/track-search-results.jpg"><img src="docs/screenshots/full/track-search-results.jpg" width="31%" alt="Результаты поиска" /></a>
-<a href="docs/screenshots/full/live-wave-player.jpg"><img src="docs/screenshots/full/live-wave-player.jpg" width="31%" alt="Волна в эфире" /></a>
-</p>
-<p align="center">
-<a href="docs/screenshots/full/listening-statistics.jpg"><img src="docs/screenshots/full/listening-statistics.jpg" width="31%" alt="Статистика" /></a>
-<a href="docs/screenshots/full/appearance-settings.jpg"><img src="docs/screenshots/full/appearance-settings.jpg" width="31%" alt="Оформление" /></a>
-<a href="docs/screenshots/full/equalizer.png"><img src="docs/screenshots/full/equalizer.png" width="31%" alt="Эквалайзер" /></a>
-</p>
-
-</details>
-
-<details>
-<summary>Скриншоты Lite</summary>
-
-<p align="center">
-<img src="docs/screenshots/wave.png" width="24%" />
-<img src="docs/screenshots/player.png" width="24%" />
-<img src="docs/screenshots/player_immersive.png" width="24%" />
-<img src="docs/screenshots/search.png" width="24%" />
-</p>
-<p align="center">
-<img src="docs/screenshots/suggestions.png" width="24%" />
-<img src="docs/screenshots/library.png" width="24%" />
-<img src="docs/screenshots/history.png" width="24%" />
-<img src="docs/screenshots/settings.png" width="24%" />
-</p>
-
-</details>
 
 ---
 
 ## Что это?
 
-**SoundCloud Android** - нативный клиент SoundCloud для телефона. Синхронизирован с [SoundCloud-Desktop](https://github.com/zxcloli666/SoundCloud-Desktop).
+SoundCloud Android - нативный клиент SoundCloud на Kotlin, Jetpack Compose и Media3. Вход и музыка те же, что в [SoundCloud-Desktop](https://github.com/zxcloli666/SoundCloud-Desktop): лайки, плейлисты и история подтягиваются между устройствами.
 
-Написан на **Kotlin + Jetpack Compose + Media3**, работает нативно и потребляет минимум ресурсов.
+Есть две сборки, их можно поставить рядом на один телефон:
+- **SoundCloud Full** - Glass-дизайн в стиле десктопа, темы, аура и видеоклипы.
+- **SoundCloud Lite** - облегчённый интерфейс без лишней графики, хорошо идёт на старых или слабых телефонах.
 
-Full и Lite можно установить одновременно.
+---
 
-> `SoundCloud Full` - Glass-дизайн в стиле десктопной версии, для тех, кто ценит блестяшки и мощные телефоны.
+<p align="center">
+<a href="https://github.com/okeydw/SoundCloud-Android/releases/latest"><img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/poster-ru.webp" width="100%" alt="Обзор SoundCloud Android: Волна, Shazam, Топ-чарты, клипы, стиль профиля, Итоги года, эквалайзер и 8D" /></a>
+</p>
 
-> `SoundCloud Lite` - упрощённый интерфейс который использовался в первых версиях, для тех, кто ценит минимализм и слабые телефоны.
+---
 
-### [iOS версия (бета)](https://github.com/okeydw/SoundCloud-iOS)
+> [!WARNING]
+> **Что бесплатно, а что по подписке Star**
+>
+> Приложением можно пользоваться бесплатно: рекламы и капчи нет. Подписка **Star** нужна тем, кто хочет дополнительные функции и готов поддержать работу серверов.
+>
+> - **Бесплатно:** музыка в HQ, Волна, Shazam, Топ-чарты, тексты песен, клипы, плейлисты и лайки, офлайн и кэш, 10-полосный эквалайзер, скорость и тон, импорт, темы и RGB-палитра, Итоги года, до 10 суперлайков, статус в Discord.
+> - **Star:** качество UQ, звуковые сцены (8D, реверберация, усиление баса и сцены скорости), выделенный сервер без очередей, оформление профиля (аура, шрифты ника, градиенты и свечение), темы Итогов года, безлимитные суперлайки.
+> - **Теги профиля:** продаются отдельно в магазине тегов, подписка Star для них не требуется.
+
+---
+
+## Посмотри вживую
+
+### Живой текст песен
+
+<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/live-lyrics.webp" width="100%" alt="Живой текст песен" />
+
+Подсветка работает по буквам, по словам или целой строкой. Если текста нет, его можно найти через LRCLIB, поправить тайминги и сохранить у себя.
+
+### Клипы прямо в плеере
+
+<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/live-clips.webp" width="100%" alt="Клипы прямо в плеере" />
+
+Если у трека есть клип, в настройках можно выбрать, где его показывать: вместо квадратной обложки или фоном на весь экран плеера.
+
+### Full и Lite
+
+<img src="https://raw.githubusercontent.com/okeydw/SoundCloud-Android/8c9cb8f34389df6712887a2c579f632dec8b8378/readme/full-and-lite.webp" width="100%" alt="Full и Lite" />
+
+---
+
+<details>
+<summary><b>Сравнение с официальным SoundCloud</b></summary>
+
+| Функция | Официальный SoundCloud | SoundCloud Android |
+| --- | :---: | :---: |
+| Без рекламы и капчи | нет | да |
+| Интерфейс на русском | нет | да |
+| Волна и Звуковой отпечаток | нет | да |
+| Встроенный Shazam и Топ-чарты | нет | да |
+| Тексты песен и клипы в плеере | частично | да |
+| 10-полосный эквалайзер, скорость и тон | нет | да |
+| Звуковые сцены (8D, реверб, усиление баса) | нет | да (Star) |
+| Офлайн-библиотека и кэш | подписка | да |
+| Итоги года | частично | да (доп. темы - Star) |
+| Импорт Spotify, Яндекс Музыки, YouTube и ВК | нет | да |
+| Темы и RGB-палитра | нет | да |
+| Оформление профиля (ник, аура) | нет | да (Star) |
+| Discord Rich Presence | нет | да |
+
+</details>
 
 ---
 
@@ -139,144 +121,68 @@ Full и Lite можно установить одновременно.
 | Файл | Версия |
 | --- | --- |
 | `SoundCloud-Full-vX.Y.Z.apk` | SoundCloud, Glass-дизайн |
-| `SoundCloud-Lite-vX.Y.Z.apk` | SoundCloud Lite, простой интерфейс |
+| `SoundCloud-Lite-vX.Y.Z.apk` | SoundCloud Lite, облегчённый интерфейс |
 
-**Установка:** открой скачанный файл на телефоне и разреши установку из неизвестных источников. Дальше обновления ставятся из самого приложения.
+Открой файл на телефоне и разреши установку из неизвестных источников. Дальше обновления ставятся из приложения. Требуется Android 8.0 или новее.
 
-**Требования:** Android 8.0 (Oreo) или новее.
+Есть [iOS версия (бета)](https://github.com/okeydw/SoundCloud-IOS).
 
 ---
 
 ## Как войти
 
-Дальше идёт авторизация, через SoundCloud, либо по QR-коду с Desktop версии
-
-1. **QR с десктопа (рекомендовано).** В [SoundCloud-Desktop](https://github.com/zxcloli666/SoundCloud-Desktop) открой Настройки -> Аккаунт -> Передать сессию на другое устройство, После чего сканируем QR-код.
-2. **QR с телефона.** На экране входа нажми "Показать QR для входа" и отсканируй его там, где ты уже вошёл.
-3. **Через браузер.** Кнопка "Войти через браузер" открывает обычный вход SoundCloud. Такая сессия может слетать, если потом войти где-то ещё.
+1. **QR с десктопа (рекомендовано).** В [SoundCloud-Desktop](https://github.com/zxcloli666/SoundCloud-Desktop) открой Настройки -> Аккаунт -> Передать сессию на другое устройство и отсканируй код.
+2. **QR с телефона.** На экране входа нажми «Показать QR для входа» и отсканируй его там, где вход уже выполнен.
+3. **Через браузер.** Обычный вход SoundCloud. Такая сессия может сброситься при входе с другого устройства.
 
 ---
 
-## Функционал
+## Что внутри
 
-### Музыка
-
-- **Волна и рекомендации** - своя система рекомендаций на основе лайков и истории прослушивания
-- В "Хранилище" настраиваются кроссфейд, нормализация громкости и пропуск тишины. Текст песни можно подсвечивать по словам или строкам. При скачивании с YouTube сохраняются доступные субтитры.
-- **[Discord Rich Presence](https://github.com/okeydw/SoundCloud-Android/pkgs/container/soundcloud-android-discord)** - При первом включении в настройках аккаунта Full и Lite скачивают модуль для своего процессора.
-- **Поиск** - треки, артисты, плейлисты, альбомы и вайб-поиск (нейронка подбирает трек, согласно контексту)
-- **Плеер** - шафл, повтор, очередь, текст песен, лайки и дизлайки. По имени артиста можно перейти в его профиль из раскрытого плеера. В списке нажатие на имя запускает трек.
-- **Эквалайзер** - готовые пресеты и возможность создания своего пресета
-- **Плейлисты** - свои локальные плейлисты с синхронизацией в SoundCloud, публичные или приватные, порядок треков меняется перетаскиванием и сохраняется
-- **Сортировка и порядок лайков** - компактная иконка сортировки над треками в категориях "Я": по названию, исполнителю, длительности и другим полям. Лайки можно переставлять вручную через "Изменить порядок"; порядок сохраняется на устройстве и учитывается при воспроизведении. При сортировке по лайкам сначала идут суперлайки, затем обычные лайки и остальные треки. Плейлисты можно закреплять через меню ⋮.
-- **История и статистика** - время прослушивания, топ треков и артистов, график по дням и по часам
-- **Профили** - подписка и отписка, ссылки из профиля SoundCloud
-- **SoundCloud Auto (бета)** - создание сценариев для подключения к Bluetooth-устройствам
-
-### Оффлайн режим
-
-- Скачивание треков и плейлистов, автономный режим с кэшем
-- **Восстановление HLS** - автоматическая проверка старых загрузок и ручная через "Настройки → Хранилище → Проверить целостность". Перепаковка восстанавливает индекс перемотки без перекодирования звука; неполные копии перекачиваются при наличии сети. Проверка показывает, сколько файлов осталось исправить.
-- Ручная настройка лимита кеша и времени его сброса
-- Общие загрузки и плейлисты между Full и Lite, если стоят обе версии (бета, работает выборочно)
-
-### Импорт
-
-- **YouTube / YouTube Music** - лайки, плейлисты и альбомы через Google аккаунт
-- **Яндекс Музыка** - лайки, плейлисты и альбомы по токену
-- **Spotify** - лайки, плейлисты и альбомы через client_id
-
-###### [Подробнее](docs/import-lang/import.md)
-
-> Важно!!! Мы ищем похожие, а не полностью импортируем аудио
-> (но это позволяет обходить цензуру, fck censor)
-
-Для Spotify и Яндекс Музыки приложение ищет совпадения на SoundCloud по названию и исполнителю. Для YouTube можно выбрать оригинал или найти версию на SoundCloud. Оригиналы YouTube остаются в локальной библиотеке.
-
+- **Волна и Звуковой отпечаток** - рекомендации по лайкам и истории. Карточка отпечатка сворачивается, в полноэкранной Волне есть свайпы и скраббер.
+- **Shazam и Топ-чарты** - распознавание музыки рядом через микрофон и чарты за 24 ч, 7 д и 30 д в плитках поиска.
+- **Итоги года** - слайды, звуковая галактика, топ-50 треков, эры и постер.
+- **Оформление профиля и магазин тегов** - аура, шрифты, градиенты и свечение ника (Star), а также паки тегов с предпросмотром (доступны отдельно).
+- **Звук** - 10-полосный эквалайзер, пресеты, импорт AutoEQ / Peace, скорость, тон, преамп, кроссфейд, нормализация громкости и пропуск тишины. Эффекты 8D, реверберация и усиление баса работают со Star.
+- **Плеер и библиотека** - живые тексты, клипы, очередь с перетаскиванием (в Full и Lite), список авторов как в Spotify, локальные и облачные плейлисты, ручной порядок лайков.
+- **Офлайн и батарея** - кэш играет без сети, есть проверка целостности HLS, ручной и автоматический режим экономии батареи, шифрование сессии через Android Keystore, экспорт логов в буфер или файлом.
+- **Импорт** - YouTube / YouTube Music, Spotify, Яндекс Музыка, ВК Музыка, списки TXT / CSV / M3U. [Подробнее](docs/import-lang/import.md)
 
 ---
 
 ## Обратная связь
-Коммьюнити: [Discord](https://discord.gg/Au3ebtfYu3)
 
-Диагностику можно экспортировать в разделе "Настройки → О системе" и приложить к сообщению об ошибке. [GitHub Issues](https://github.com/okeydw/SoundCloud-Android/issues/new) · [Справочник по ошибкам](https://docs.getsoundcloud.app/fix/errors) · [Telegram](https://t.me/soundcloud_desktop)
+Вопросы и обсуждения: [Discord](https://discord.gg/Au3ebtfYu3) | [Telegram](https://t.me/soundcloud_desktop) | [Справочник по ошибкам](https://docs.getsoundcloud.app/fix/errors)
+
+Логи для баг-репорта можно выгрузить в «Настройки -> Логи -> Экспорт» и приложить к [GitHub Issue](https://github.com/okeydw/SoundCloud-Android/issues/new/choose).
 
 ---
 
-## Стек
+## Стек и разработка
 
 | Слой | Технологии |
 | --- | --- |
 | Язык | Kotlin |
 | UI | Jetpack Compose, Material 3, Haze (стекло в Full) |
-| Аудио | Media3 (ExoPlayer + MediaSession), фоновый сервис с уведомлением |
-| Сеть | OkHttp (+ дисковый кэш), kotlinx.serialization |
-| Изображения | Coil (+ Palette для подкраски под обложку) |
-| Камера | CameraX + ML Kit (сканер QR в Full), ZXing |
-| Хранение | SharedPreferences (настройки, сессия), JSON-индексы загрузок и плейлистов |
+| Аудио | Media3 (ExoPlayer + MediaSession), нативный DSP |
+| Сеть | OkHttp, kotlinx.serialization, Rust-крейты SoundCloud Core |
+| Хранение | SharedPreferences + Android Keystore (сессия), JSON-индексы |
 
-[Диагностика сети](app/src/main/java/com/scd/android/NodeDiagnostics.kt)
-
-Состояние релеев и задержку можно посмотреть в приложении в разделе "Настройки → Аккаунт → Сеть".
-
-**Совместимость:** `minSdk 26` (Android 8.0), `targetSdk 35`, `compileSdk 35`.
-
-Полный список изменений в [CHANGELOG.md](CHANGELOG.md).
-
----
-
-## Для разработчиков
-
-**Сборка:** JDK 17, Android SDK 35.
+Для сборки нужны JDK 17 и Android SDK 35:
 
 ```bash
-./gradlew assembleLiteDebug assembleFullDebug         # APK в app/build/outputs/apk/<flavor>/debug/
-./gradlew testLiteDebugUnitTest testFullDebugUnitTest # юнит-тесты
-./gradlew lintLiteDebug lintFullDebug                 # lint (с baseline: ./gradlew updateLintBaseline)
+./gradlew assembleLiteDebug assembleFullDebug
+./gradlew :domain:test :core:testDebugUnitTest :ui-shared:testDebugUnitTest :app:testLiteDebugUnitTest :app:testFullDebugUnitTest
+./gradlew lintLiteDebug lintFullDebug
 ```
 
-**Исходники:**
+Тег `vX.Y.Z` собирает и подписывает обе версии одним ключом. Теги с дефисом (`vx.y.z-beta.n`) - Pre-release без уведомления об обновлении в приложении. Если хотите протестировать новый функционал - вперёд, но учтите, что она non-stable.
 
-| Папка | Что внутри |
-| --- | --- |
-| `app/src/main` | логика: API, плеер, загрузки, плейлисты, импорт |
-| `app/src/shared` | общие экраны и диалоги (настройки и т.д.) |
-| `app/src/lite` | интерфейс Lite |
-| `app/src/full` | Glass-интерфейс Full |
+Сетевая и кэш-логика работает на общем Rust-ядре [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core) (едином для Desktop, Android и iOS).
 
-**Релиз:** тег `vX.Y.Z` (должен совпадать с `versionName`) собирает и подписывает обе версии одним ключом и публикует их с описанием из `CHANGELOG.md`.
-
-При первом включении "Настройки → Аккаунт → Discord Rich Presence" Full и Lite скачивают модуль для своей архитектуры из [публичного пакета GitHub](https://github.com/okeydw/SoundCloud-Android/pkgs/container/soundcloud-android-discord). Процент загрузки виден на этом экране. Вход в GitHub не требуется.
-
-Готовый архив лежит в `distribution/SoundCloud-Discord.zip`. Если меняется SDK или его адаптер, запусти `python tools/build_discord_module.py` с установленными JDK, Android SDK и NDK 30.0.15729638. Скрипт читает SDK из `vendor/discord-social-sdk` и обновляет архив вместе с контрольными суммами в `app/src/main/assets/discord-presence.json`.
-
-**Бэкенд:**
-
-| Домен | Для чего |
-|---|---|
-| `api.scnative.dev`, `api-star.scnative.dev` | API |
-| `auth.scnative.dev` | Авторизация и расширенный доступ |
-| `stream.scnative.dev`, `stream-star.scnative.dev` | аудио |
-| `storage.scnative.dev`, `storage-star.scnative.dev` | хранилище треков |
-| `images.scnative.dev` | обложки |
-| `pay.scnative.dev` | оплата STAR |
-| `health.scnative.dev/topology`, `health.r1.relay.scnative.dev/topology`, `health.r2.relay.scnative.dev/topology` | Список релеев |
-| `s3.scnative.dev/healthz`, `s3.rN.relay.scnative.dev/healthz` | Доступность S3 |
-| `call-1.scnative.dev`, `call-2.scnative.dev` | "Сеть пользователей" |
-| `<service>.rN.relay.scnative.dev` | Список релеев (r1, r2, r3, r4, ...) |
-| `p1.pro.scnative.dev`, `p2.pro.scnative.dev` | резервные маршруты |
-| `soundcloud.com`, `api-v2.soundcloud.com`, `*.sndcdn.com` | прямая загрузка трека с SoundCloud |
-
-**Rust-крейты**
-
-`sc-api` отправляет запросы к API, `sc-net` выбирает релей, а `sc-store` хранит на устройстве страницы лайков и истории.
-
-При сборке Cargo получает исходники из [SoundCloud Core](https://github.com/zxcloli666/SoundCloud-Core/tree/0e51d4fa6d555e70d5497a84f054d437f0be0984), читает индекс зависимостей на `index.crates.io` и скачивает архивы с `static.crates.io`.
-
-Протокол входа по QR: [qr-link-protocol.md](https://github.com/zxcloli666/SoundCloud-Desktop/blob/main/docs/qr-link-protocol.md) в репозитории десктопа.
+Список изменений по версиям в [CHANGELOG.md](CHANGELOG.md).
 
 ---
-
 
 ## Статистика
 
@@ -290,16 +196,10 @@ Full и Lite можно установить одновременно.
 
 MIT. Подробности в файле [LICENSE](LICENSE).
 
-_SoundCloud - торговая марка SoundCloud Ltd. Это приложение не аффилировано с SoundCloud._
-
----
+_SoundCloud - торговая марка SoundCloud Ltd. Приложение не аффилировано с SoundCloud._
 
 <p align="center">
 <a href="https://github.com/okeydw/SoundCloud-Android/releases/latest">
-<img src="https://img.shields.io/badge/Скачать_SoundCloud_Android-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Скачать SoundCloud Android"/>
+<img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C_SoundCloud_Android-FF5500?style=for-the-badge&logo=android&logoColor=white" alt="Скачать SoundCloud Android"/>
 </a>
-</p>
-
-<p align="center">
-<code>soundcloud android</code> · <code>soundcloud apk</code> · <code>soundcloud для андроид</code> · <code>soundcloud клиент</code> · <code>soundcloud на телефон</code> · <code>soundcloud без рекламы</code> · <code>soundcloud россия</code> · <code>soundcloud в россии</code> · <code>soundcloud не работает</code> · <code>soundcloud заблокирован</code> · <code>soundcloud blocked russia</code> · <code>soundcloud android app</code> · <code>soundcloud player</code> · <code>soundcloud без капчи</code> · <code>скачать soundcloud на телефон</code> · <code>soundcloud apk download</code> · <code>soundcloud alternative client</code> · <code>soundcloud no ads</code> · <code>музыкальный плеер soundcloud</code>
 </p>

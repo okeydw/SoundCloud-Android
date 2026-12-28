@@ -24,3 +24,4 @@ docs/features
 /vendor/discord-social-sdk/
 /vendor/soundcloud-core/
 /native/core/target/
+/distribution/SoundCloud-Discord.zip

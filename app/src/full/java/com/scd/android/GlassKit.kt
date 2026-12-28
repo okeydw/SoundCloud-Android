@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -66,17 +67,20 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
 fun Modifier.softShadow(shape: Shape, radius: Dp, color: Color, offsetY: Dp = 0.dp): Modifier =
-    if (radius <= 0.dp || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P) this else drawBehind {
+    if (radius <= 0.dp || color.alpha <= 0.001f || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P) this else drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
-        clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference) {
-            drawIntoCanvas { canvas ->
-                val paint = android.graphics.Paint().apply {
-                    isAntiAlias = true
-                    this.color = android.graphics.Color.BLACK
-                    setShadowLayer(radius.toPx(), 0f, offsetY.toPx(), color.toArgb())
+        val androidPath = path.asAndroidPath()
+        val paint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            this.color = android.graphics.Color.BLACK
+            setShadowLayer(radius.toPx(), 0f, offsetY.toPx(), color.toArgb())
+        }
+        onDrawBehind {
+            clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference) {
+                drawIntoCanvas { canvas ->
+                    canvas.nativeCanvas.drawPath(androidPath, paint)
                 }
-                canvas.nativeCanvas.drawPath(path.asAndroidPath(), paint)
             }
         }
     }
@@ -90,21 +94,25 @@ fun Modifier.glass(
     sheen: Boolean = true,
 ): Modifier {
     var m = this
-    if (shadow > 0.dp) m = m.softShadow(shape, shadow, Color.Black.copy(alpha = if (p.dark) 0.45f else 0.14f), shadow / 3)
+    if (shadow > 0.dp && p.glow.alpha > 0.001f) m = m.softShadow(shape, shadow, Color.Black.copy(alpha = if (p.dark) 0.45f else 0.14f), shadow / 3)
     m = m.clip(shape).background(Brush.verticalGradient(listOf(p.fillTop, p.fillMid, p.fillBottom)))
     if (tint.isSpecified) {
         m = m.background(Brush.linearGradient(listOf(tint, Color.Transparent), start = Offset.Zero, end = Offset.Infinite))
     }
-    if (sheen) {
-        m = m.drawWithContent {
-            drawContent()
+    if (sheen && p.sheen.alpha > 0.001f) {
+        m = m.drawWithCache {
             val w = size.width
-            drawLine(
-                brush = Brush.horizontalGradient(listOf(Color.Transparent, p.sheen, Color.Transparent), startX = w * 0.08f, endX = w * 0.92f),
-                start = Offset(w * 0.08f, 0.5f),
-                end = Offset(w * 0.92f, 0.5f),
-                strokeWidth = 1.dp.toPx(),
-            )
+            val brush = Brush.horizontalGradient(listOf(Color.Transparent, p.sheen, Color.Transparent), startX = w * 0.08f, endX = w * 0.92f)
+            val stroke = 1.dp.toPx()
+            onDrawWithContent {
+                drawContent()
+                drawLine(
+                    brush = brush,
+                    start = Offset(w * 0.08f, 0.5f),
+                    end = Offset(w * 0.92f, 0.5f),
+                    strokeWidth = stroke,
+                )
+            }
         }
     }
     return m.border(0.75.dp, if (borderColor.isSpecified) borderColor else p.border, shape)
@@ -114,7 +122,12 @@ fun Modifier.glass(
 fun Modifier.pressable(enabled: Boolean = true, onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, tween(220, easing = EaseApple), label = "press")
+    val motion = LocalFx.current.motion
+    val scale by animateFloatAsState(
+        if (motion && pressed) 0.97f else 1f,
+        tween(if (motion) 140 else 0, easing = EaseSnap),
+        label = "press",
+    )
     return graphicsLayer {
         scaleX = scale
         scaleY = scale
@@ -129,14 +142,14 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = LocalGla
 @Composable
 fun LiveDot(live: Boolean, color: Color = LocalGlass.current.accent, size: Dp = 7.dp) {
     val fx = LocalFx.current
-    val alpha = if (live && fx.idle) {
+    val alphaState = if (live && fx.idle) {
         val t = rememberInfiniteTransition(label = "live")
-        t.animateFloat(0.35f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse), label = "liveAlpha").value
-    } else 1f
+        t.animateFloat(0.35f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse), label = "liveAlpha")
+    } else null
     Box(
         Modifier
             .size(size)
-            .graphicsLayer { this.alpha = alpha }
+            .graphicsLayer { this.alpha = alphaState?.value ?: 1f }
             .drawBehind {
                 drawCircle(color.copy(alpha = 0.35f), radius = this.size.minDimension)
                 drawCircle(color)
@@ -222,10 +235,11 @@ fun IconOrb(
     onClick: () -> Unit,
 ) {
     val p = LocalGlass.current
+    val fx = LocalFx.current
     Box(
         modifier
             .size(size)
-            .then(if (active) Modifier.softShadow(CircleShape, 14.dp, p.accent.copy(alpha = 0.55f)) else Modifier)
+            .then(if (active && fx.glow) Modifier.softShadow(CircleShape, 14.dp, p.accent.copy(alpha = 0.55f)) else Modifier)
             .glass(CircleShape, p, shadow = 0.dp, tint = if (active) p.glowStrong else Color.Unspecified, borderColor = if (active) p.accent.copy(alpha = 0.55f) else Color.Unspecified)
             .pressable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -242,9 +256,10 @@ fun IconOrb(
 @Composable
 fun TrackLikeOrb(track: Track, size: Dp, iconSize: Dp = 20.dp) {
     val p = LocalGlass.current
+    val fx = LocalFx.current
     val active = Likes.isLiked(track.urn)
     val modifier = Modifier.size(size)
-        .then(if (active) Modifier.softShadow(CircleShape, 14.dp, p.accent.copy(alpha = 0.55f)) else Modifier)
+        .then(if (active && fx.glow) Modifier.softShadow(CircleShape, 14.dp, p.accent.copy(alpha = 0.55f)) else Modifier)
         .glass(CircleShape, p, shadow = 0.dp, tint = if (active) p.glowStrong else Color.Unspecified,
             borderColor = if (active) p.accent.copy(alpha = 0.55f) else Color.Unspecified)
     TrackLikeButton(track, modifier, p.accent, p.text, iconSize)
@@ -261,19 +276,20 @@ fun LabeledOrb(icon: Int, label: String, active: Boolean = false, tint: Color? =
 }
 
 @Composable
-fun PlayOrb(playing: Boolean, size: Dp, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+fun PlayOrb(playing: Boolean, size: Dp, modifier: Modifier = Modifier, enabled: Boolean = true, animate: Boolean = true, onClick: () -> Unit) {
     val p = LocalGlass.current
     val fx = LocalFx.current
-    val ring = if (playing && fx.pulse) {
+    val ringState = if (playing && animate && fx.pulse) {
         val t = rememberInfiniteTransition(label = "pulse")
-        t.animateFloat(0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "pulseT").value
-    } else -1f
+        t.animateFloat(0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "pulseT")
+    } else null
     Box(
         modifier
             .size(size)
             .drawBehind {
                 val r = this.size.minDimension / 2f
-                drawCircle(p.glowStrong, radius = r * 1.12f)
+                if (fx.glow) drawCircle(p.glowStrong, radius = r * 1.12f)
+                val ring = ringState?.value ?: -1f
                 if (ring >= 0f) {
                     drawCircle(
                         p.accent.copy(alpha = 0.45f * (1f - ring)),
@@ -282,7 +298,7 @@ fun PlayOrb(playing: Boolean, size: Dp, modifier: Modifier = Modifier, enabled: 
                     )
                 }
             }
-            .shadow(14.dp, CircleShape, clip = false, ambientColor = p.accent, spotColor = p.accent)
+            .then(if (fx.glow) Modifier.shadow(14.dp, CircleShape, clip = false, ambientColor = p.accent, spotColor = p.accent) else Modifier)
             .clip(CircleShape)
             .background(if (p.gradient) p.accentFill() else Brush.radialGradient(listOf(p.accentHover, p.accent)))
             .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape)
@@ -369,7 +385,8 @@ fun AccentButton(text: String, icon: Int?, modifier: Modifier = Modifier, onClic
 
 @Composable
 fun EqBars(playing: Boolean, color: Color, modifier: Modifier = Modifier, bars: Int = 4) {
-    val levels = if (playing) {
+    val fx = LocalFx.current
+    val levels = if (playing && fx.idle) {
         val t = rememberInfiniteTransition(label = "eq")
         (0 until bars).map { i ->
             t.animateFloat(

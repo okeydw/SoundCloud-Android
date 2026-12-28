@@ -96,6 +96,7 @@ fun WaveFeed(
     }
 
     val pagerState = rememberPagerState(pageCount = { tracks.size })
+    PreloadWaveArtwork(tracks.getOrNull(pagerState.settledPage + 1))
     val scope = rememberCoroutineScope()
     val currentUrn = NowPlaying.urn
 
@@ -115,13 +116,10 @@ fun WaveFeed(
         VerticalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 150.dp),
+            contentPadding = PaddingValues(top = 52.dp, bottom = 150.dp),
             pageSpacing = 18.dp,
         ) { page ->
             val track = tracks[page]
-            val pageOffset =
-                ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
-                    .coerceIn(0f, 1f)
             var heartBurst by remember(track.urn) { mutableStateOf(0) }
             var burstLiked by remember(track.urn) { mutableStateOf(false) }
             val liked = Likes.isLiked(track.urn)
@@ -131,6 +129,9 @@ fun WaveFeed(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
+                        val pageOffset =
+                            ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
+                                .coerceIn(0f, 1f)
                         val scale = 1f - 0.08f * pageOffset
                         scaleX = scale
                         scaleY = scale
@@ -164,9 +165,10 @@ fun WaveFeed(
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (track.artwork_url != null) {
+                    val art = track.visibleArtModel("t500x500")
+                    if (art != null) {
                         AsyncImage(
-                            model = track.visibleArtModel("t500x500"),
+                            model = art,
                             contentDescription = null,
                             modifier = Modifier.matchParentSize(),
                             contentScale = ContentScale.Crop,
@@ -239,6 +241,15 @@ fun WaveFeed(
                 )
             }
         }
+        androidx.compose.material3.FilterChip(
+            selected = Prefs.waveHideLiked,
+            onClick = {
+                Prefs.changeWaveHideLiked(!Prefs.waveHideLiked)
+                onRefresh()
+            },
+            label = { Text(stringResource(R.string.wave_hide_liked)) },
+            modifier = Modifier.align(Alignment.TopStart).padding(top = 6.dp, start = 4.dp),
+        )
     }
 }
 

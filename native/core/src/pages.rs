@@ -83,7 +83,11 @@ impl Pages {
         let suffix = name
             .strip_prefix("library_LIKES_")
             .or_else(|| name.strip_prefix("library_HISTORY_"));
-        if suffix.and_then(|n| n.parse::<u32>().ok()).is_none() {
+        if suffix
+            .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|n| n.parse::<u32>().ok())
+            .is_none()
+        {
             return Err("invalid cache key".into());
         }
         let scope = format!("{:x}", Sha256::digest(session.as_bytes()));
@@ -231,6 +235,14 @@ mod tests {
             .unwrap();
         drop(pages);
         let pages = Pages::open(dir.path(), runtime.handle().clone()).unwrap();
+        assert!(
+            pages
+                .command(
+                    &json!({"operation":"read", "session":"a", "key":"library_LIKES_+0"}).to_string(),
+                    &runtime
+                )
+                .is_err()
+        );
         assert!(
             pages
                 .command(&command("read", "a", Value::Null), &runtime)

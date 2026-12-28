@@ -1,7 +1,19 @@
 package com.scd.android
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -40,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -172,9 +185,13 @@ private fun GlassLinkDialog(token: String, pull: Boolean, signedIn: Boolean, con
         confirmButton = {
             TextButton(enabled = !busy, onClick = {
                 busy = true
+                val app = context.applicationContext
                 App.scope.launch {
-                    LinkClaims.claim(context, token, pull, controller)
-                    busy = false
+                    try {
+                        LinkClaims.claim(app, token, pull, controller)
+                    } finally {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { busy = false }
+                    }
                 }
             }) { Text(stringResource(if (pull) R.string.link_pull_yes else R.string.link_confirm_yes)) }
         },
@@ -206,7 +223,19 @@ fun FullMain(controller: MediaController?, offlineGuest: Boolean, onSignOut: () 
         NowPlaying.sync(controller)
         val listener = object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
-                NowPlaying.sync(controller)
+                if (events.containsAny(
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_MEDIA_METADATA_CHANGED,
+                        Player.EVENT_IS_PLAYING_CHANGED,
+                        Player.EVENT_REPEAT_MODE_CHANGED,
+                        Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                        Player.EVENT_POSITION_DISCONTINUITY,
+                        Player.EVENT_TIMELINE_CHANGED,
+                        Player.EVENT_PLAYBACK_STATE_CHANGED,
+                    )
+                ) {
+                    NowPlaying.sync(controller)
+                }
             }
         }
         controller.addListener(listener)
@@ -262,7 +291,10 @@ fun FullMain(controller: MediaController?, offlineGuest: Boolean, onSignOut: () 
             when (val target = Links.open(url)) {
                 is LinkTarget.PlayTrack -> if (Playback.playSingle({ liveController }, target.track)) nav.player = true
                 is LinkTarget.OpenUser -> nav.push(Screen.ArtistS(target.urn))
-                is LinkTarget.OpenPlaylist -> nav.push(Screen.PlaylistS(target.playlist))
+                is LinkTarget.OpenPlaylist -> {
+                    nav.player = false
+                    nav.push(Screen.PlaylistS(target.playlist))
+                }
                 is LinkTarget.Failed -> android.widget.Toast.makeText(context, context.getString(R.string.link_failed), android.widget.Toast.LENGTH_SHORT).show()
             }
         }
@@ -272,15 +304,21 @@ fun FullMain(controller: MediaController?, offlineGuest: Boolean, onSignOut: () 
 
     val top = nav.top
     val immersive = top == Screen.WaveS || top == Screen.SettingsS
-    val settingsBackdrop = if (top == Screen.SettingsS && LocalFx.current.blur) remember { HazeState() } else null
-    val dockPad = if (immersive) 0.dp else if (NowPlaying.urn != null) 160.dp else 88.dp
+    LaunchedEffect(nav.player, top) {
+        NowPlaying.finePosition = nav.player || top == Screen.WaveS
+    }
+    val fxNow = LocalFx.current
+    val settingsBackdrop = if (top == Screen.SettingsS && fxNow.blur) remember { HazeState() } else null
+    val activeHaze = if (fxNow.blur) haze else null
+    val hasTrack by remember { derivedStateOf { NowPlaying.urn != null } }
+    val dockPad = if (immersive) 0.dp else if (hasTrack) 160.dp else 88.dp
+    val flavorUi = rememberFullFlavorUi()
     androidx.compose.runtime.CompositionLocalProvider(LocalNav provides nav, LocalDockPadding provides dockPad,
-        LocalSettingsBackdrop provides settingsBackdrop) {
+        LocalSettingsBackdrop provides settingsBackdrop, LocalFlavorUi provides flavorUi) {
         val screens = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().hazeSource(haze)) {
-                Backdrop(colors = soundprintColors(), stars = true,
-                    modifier = if (settingsBackdrop != null) Modifier.hazeSource(settingsBackdrop) else Modifier)
+            Box(Modifier.fillMaxSize().then(if (activeHaze != null && !nav.player) Modifier.hazeSource(activeHaze) else Modifier)) {
+                MainBackdrop(settingsBackdrop, active = !nav.player)
                 AnimatedContent(
                     targetState = top ?: tab,
                     contentKey = { screenKey(it) },
@@ -363,9 +401,10 @@ fun FullMain(controller: MediaController?, offlineGuest: Boolean, onSignOut: () 
                     enter = fadeIn(tween(400)) + slideInVertically(tween(500, easing = EaseApple)) { it / 2 },
                     exit = fadeOut(tween(200)) + slideOutVertically(tween(300)) { it / 2 },
                 ) {
+                    val dockHaze = if (nav.player) null else activeHaze
                     Column {
-                        LiquidPillDock(controller, haze, videoVisible = !nav.player, onOpen = { nav.player = true })
-                        if (NowPlaying.urn != null) Spacer(Modifier.height(10.dp))
+                        LiquidPillDock(controller, dockHaze, videoVisible = !nav.player, onOpen = { nav.player = true })
+                        if (hasTrack) Spacer(Modifier.height(10.dp))
                         if (!offlineGuest) {
                             FloatingTabDock(
                                 tabs = listOf(
@@ -378,7 +417,7 @@ fun FullMain(controller: MediaController?, offlineGuest: Boolean, onSignOut: () 
                                     tab = FullTab.entries[i]
                                     nav.clear()
                                 },
-                                haze = haze,
+                                haze = dockHaze,
                             )
                         }
                     }
@@ -440,6 +479,7 @@ fun SettingsGlass(onSignOut: () -> Unit) {
                     nav.clear()
                     onSignOut()
                 },
+                themeExtras = { ThemesPicker() },
                 visualExtras = { EffectsPicker() },
                 accountExtras = {
                     if (!Prefs.offline) {
@@ -454,16 +494,115 @@ fun SettingsGlass(onSignOut: () -> Unit) {
 }
 
 @Composable
-private fun EffectsPicker() {
-    val context = LocalContext.current
+private fun ThemesPicker() {
     val p = LocalGlass.current
-    val current = resolveFxMode(context)
-    Text(stringResource(R.string.effects_title), style = GlassType.rowTitle, color = p.text)
-    Text(stringResource(R.string.effects_hint), style = GlassType.small, color = p.text2)
+    Text(stringResource(R.string.desktop_themes_title), style = GlassType.rowTitle, color = p.text)
+    Text(stringResource(R.string.desktop_themes_hint), style = GlassType.small, color = p.text2)
     Spacer(Modifier.height(10.dp))
     Row(
         Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        DesktopThemePresets.all.forEach { preset ->
+            val selected = Prefs.desktopThemePreset == preset.id
+            val swatchBg = Color(preset.previewBgArgb)
+            val swatchAccent = Color(preset.accentArgb)
+            Column(
+                Modifier
+                    .width(92.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (selected) p.glow else p.fillTop)
+                    .border(if (selected) 1.5.dp else 0.75.dp, if (selected) p.accent else p.border, RoundedCornerShape(14.dp))
+                    .pressable {
+                        Prefs.setThemeMode(if (preset.dark) "dark" else "light")
+                        Prefs.changeAccent(preset.accentArgb)
+                        Prefs.changeBackgroundColors(preset.bgArgb, 0)
+                        Prefs.changeDesktopThemePreset(preset.id)
+                    }
+                    .padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(swatchBg)
+                        .border(0.75.dp, Color.White.copy(alpha = if (preset.dark) 0.14f else 0.25f), RoundedCornerShape(9.dp)),
+                ) {
+                    val second = preset.secondaryGlowArgb?.let(::Color)
+                    if (second != null) {
+                        Box(
+                            Modifier
+                                .matchParentSize()
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.linearGradient(
+                                        listOf(second.copy(alpha = 0.55f), Color.Transparent),
+                                    ),
+                                ),
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(5.dp)
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(swatchAccent),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(preset.nameRes),
+                    style = GlassType.small.copy(fontSize = 11.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                    color = if (selected) p.text else p.text2,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EffectsPicker() {
+    val context = LocalContext.current
+    val p = LocalGlass.current
+    val fx = LocalFx.current
+    val current = resolveFxMode(context)
+    val blurSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+    var expanded by rememberSaveable { mutableStateOf(Prefs.fxCustom) }
+    val chevRot by androidx.compose.animation.core.animateFloatAsState(if (expanded) 180f else 0f, tween(200), label = "fxChev")
+    fun ensureCustomBase() {
+        if (!Prefs.fxCustom) {
+            Prefs.restoreFx(
+                mode = current.key,
+                custom = true,
+                blur = fx.blur,
+                blurStrength = fx.blurScale,
+                orbs = fx.orbs,
+                drift = fx.drift,
+                stars = fx.stars,
+                twinkle = fx.twinkle,
+                glow = fx.glow,
+                sheen = fx.sheen,
+                pulse = fx.pulse,
+                idle = fx.idle,
+                dockSpin = fx.dockSpin,
+                profileRingSpin = fx.profileRingSpin,
+                reflection = fx.reflection,
+                motion = fx.motion,
+                ambientLoops = fx.ambientLoops,
+            )
+        }
+    }
+
+    Text(stringResource(R.string.effects_title), style = GlassType.rowTitle, color = p.text)
+    Text(stringResource(R.string.effects_hint), style = GlassType.small, color = p.text2)
+    Spacer(Modifier.height(10.dp))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         listOf(
             FxMode.Max to R.string.effects_max,
@@ -471,10 +610,205 @@ private fun EffectsPicker() {
             FxMode.Light to R.string.effects_light,
             FxMode.Off to R.string.effects_off,
         ).forEach { (mode, label) ->
-            GlassChip(stringResource(label), active = current == mode, onClick = { Prefs.changeEffects(mode.key) })
+            GlassChip(
+                stringResource(label),
+                active = !Prefs.fxCustom && current == mode,
+                onClick = {
+                    val preset = fxForPreset(mode, blurSupported)
+                    Prefs.applyFxPreset(
+                        mode = mode.key,
+                        blur = preset.blur,
+                        blurStrength = preset.blurScale,
+                        orbs = preset.orbs,
+                        drift = preset.drift,
+                        stars = preset.stars,
+                        twinkle = preset.twinkle,
+                        glow = preset.glow,
+                        sheen = preset.sheen,
+                        pulse = preset.pulse,
+                        idle = preset.idle,
+                        dockSpin = preset.dockSpin,
+                        profileRingSpin = preset.profileRingSpin,
+                        reflection = preset.reflection,
+                        motion = preset.motion,
+                        ambientLoops = preset.ambientLoops,
+                    )
+                },
+            )
+        }
+        if (Prefs.fxCustom) {
+            GlassChip(stringResource(R.string.effects_custom), active = true, icon = R.drawable.ic_sparkles, onClick = { expanded = true })
         }
     }
-    Spacer(Modifier.height(12.dp))
+
+    Spacer(Modifier.height(10.dp))
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(p.fillTop)
+            .border(0.75.dp, p.border, RoundedCornerShape(14.dp))
+            .clickable { expanded = !expanded }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_sparkles), null, tint = p.accent, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.effects_tune_title), style = GlassType.rowTitle.copy(fontSize = 13.5.sp), color = p.text, modifier = Modifier.weight(1f))
+        Icon(
+            painterResource(R.drawable.ic_chevron_down),
+            null,
+            tint = p.text2,
+            modifier = Modifier.size(16.dp).rotate(chevRot),
+        )
+    }
+
+    AnimatedVisibility(visible = expanded) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(p.fillMid)
+                .border(0.75.dp, p.border, RoundedCornerShape(16.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FxToggleRow(
+                title = stringResource(R.string.effects_blur),
+                hint = if (blurSupported) stringResource(R.string.effects_blur_hint) else stringResource(R.string.background_blur_unsupported),
+                checked = fx.blur,
+                enabled = blurSupported,
+                onCheckedChange = {
+                    ensureCustomBase()
+                    Prefs.changeFxBlur(it)
+                },
+            )
+            if (fx.blur && blurSupported) {
+                Column {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.effects_blur_strength), style = GlassType.small, color = p.text2, modifier = Modifier.weight(1f))
+                        Text("${(fx.blurScale * 100).toInt()}%", style = GlassType.mono, color = p.text)
+                    }
+                    AppSlider(
+                        value = fx.blurScale,
+                        onValueChange = {
+                            ensureCustomBase()
+                            Prefs.changeFxBlurStrength(it)
+                        },
+                        valueRange = 0.25f..1.5f,
+                        restValue = 1f,
+                    )
+                }
+            }
+            Column {
+                Text(stringResource(R.string.effects_orbs), style = GlassType.small, color = p.text2)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (0..3).forEach { count ->
+                        GlassChip(count.toString(), active = fx.orbs == count, compact = true, onClick = {
+                            ensureCustomBase()
+                            Prefs.changeFxOrbs(count)
+                        })
+                    }
+                }
+            }
+            FxToggleRow(stringResource(R.string.effects_drift), null, fx.drift, enabled = fx.orbs > 0) {
+                ensureCustomBase()
+                Prefs.changeFxDrift(it)
+            }
+            FxToggleRow(stringResource(R.string.effects_stars), null, fx.stars) {
+                ensureCustomBase()
+                Prefs.changeFxStars(it)
+            }
+            FxToggleRow(stringResource(R.string.effects_twinkle), null, fx.twinkle, enabled = fx.stars) {
+                ensureCustomBase()
+                Prefs.changeFxTwinkle(it)
+            }
+            FxToggleRow(stringResource(R.string.effects_glow), stringResource(R.string.effects_glow_hint), fx.glow) {
+                ensureCustomBase()
+                Prefs.changeFxGlow(it)
+            }
+            FxToggleRow(stringResource(R.string.effects_sheen), stringResource(R.string.effects_sheen_hint), fx.sheen) {
+                ensureCustomBase()
+                Prefs.changeFxSheen(it)
+            }
+            FxToggleRow(stringResource(R.string.effects_idle), stringResource(R.string.effects_idle_hint), fx.idle) {
+                ensureCustomBase()
+                Prefs.changeFxIdle(it)
+            }
+            FxToggleRow(stringResource(R.string.effects_pulse), null, fx.pulse) {
+                ensureCustomBase()
+                Prefs.changeFxPulse(it)
+            }
+            FxToggleRow(stringResource(R.string.effects_dock_spin), null, fx.dockSpin, enabled = fx.idle) {
+                ensureCustomBase()
+                Prefs.changeFxDockSpin(it)
+            }
+            FxToggleRow(stringResource(R.string.effects_profile_ring_spin), null, fx.profileRingSpin, enabled = fx.idle) {
+                ensureCustomBase()
+                Prefs.changeFxProfileRingSpin(it)
+            }
+            FxToggleRow(stringResource(R.string.effects_reflection), null, fx.reflection) {
+                ensureCustomBase()
+                Prefs.changeFxReflection(it)
+            }
+            FxToggleRow(stringResource(R.string.effects_motion), stringResource(R.string.effects_motion_hint), fx.motion) {
+                ensureCustomBase()
+                Prefs.changeFxMotion(it)
+            }
+            FxToggleRow(stringResource(R.string.effects_ambient_loops), stringResource(R.string.effects_ambient_loops_hint), fx.ambientLoops) {
+                ensureCustomBase()
+                Prefs.changeFxAmbientLoops(it)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FxToggleRow(
+    title: String,
+    hint: String?,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val p = LocalGlass.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = GlassType.small.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = if (enabled) p.text else p.text3)
+            if (!hint.isNullOrBlank()) {
+                Text(hint, style = GlassType.small.copy(fontSize = 11.sp), color = p.text3)
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        AppSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    }
+}
+
+@Composable
+private fun MainBackdrop(settingsBackdrop: HazeState?, active: Boolean = true) {
+    val fx = LocalFx.current
+    val backdropColors = if (fx.glow && fx.orbs > 0) {
+        val art = NowPlaying.artworkUri
+        val nowArtColor = rememberArtColor(art)
+        val baseBackdropColors = soundprintColors()
+        if (art != null && nowArtColor != null) {
+            (listOf(nowArtColor) + baseBackdropColors).distinct()
+        } else baseBackdropColors
+    } else emptyList()
+    Backdrop(
+        colors = backdropColors,
+        stars = true,
+        active = active,
+        modifier = if (settingsBackdrop != null) Modifier.hazeSource(settingsBackdrop) else Modifier,
+    )
 }
 
 private fun screenKey(target: Any): String = when (target) {

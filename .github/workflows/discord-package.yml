@@ -1,13 +1,13 @@
 name: Publish Discord module
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'distribution/SoundCloud-Discord.zip'
-      - 'distribution/discord-version.txt'
-      - '.github/workflows/discord-package.yml'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: GitHub Release tag containing SoundCloud-Discord.zip (defaults to latest discord-module-* release)
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -24,16 +24,30 @@ jobs:
       - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
         with:
           version: '1.3.0'
+      - name: Download module from GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          TAG="$RELEASE_TAG"
+          if [ -z "$TAG" ]; then
+            TAG="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName --jq '[.[] | select(.tagName | startswith("discord-module-"))][0].tagName // empty')"
+          fi
+          test -n "$TAG"
+          gh release download "$TAG" --pattern SoundCloud-Discord.zip --repo "$GITHUB_REPOSITORY" --dir distribution --clobber
       - name: Publish and verify module
         working-directory: distribution
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          version=$(cat discord-version.txt)
+          version=$(tr -d '\r\n' < discord-version.txt)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           repo=ghcr.io/okeydw/soundcloud-android-discord
           digest=$(sha256sum SoundCloud-Discord.zip | cut -d' ' -f1)
+          expected=$(jq -er .sha256 ../app/src/main/assets/discord-presence.json)
+          test "$digest" = "$expected"
           echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           oras push "$repo:sha256-$digest" \
             --artifact-type application/vnd.scd.discord-presence.v1 \

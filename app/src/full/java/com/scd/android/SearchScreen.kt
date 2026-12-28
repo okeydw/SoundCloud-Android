@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,11 +64,16 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.isActive
 import kotlin.math.sin
 
@@ -88,10 +94,33 @@ fun SearchScreenGlass() {
     val q = Search.query
     val showResults = Search.searched || Search.loading || Search.error != null
     val hasSuggestions = Search.suggestions.isNotEmpty() || Search.userSuggestions.isNotEmpty() || Search.playlistSuggestions.isNotEmpty()
-    val breathing = LocalFx.current.mode == FxMode.Max && q.isBlank()
+    val navOpen = nav.player
+    val breathing = LocalFx.current.idle && LocalFx.current.drift && q.isBlank() && !navOpen
     val time = rememberAmbientTime(breathing)
     val saved = Downloads.downloaded
     val tiles = if (offline) remember(saved) { Downloads.tracks() } else Tiles.items
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var showRecognize by remember { mutableStateOf(false) }
+    var chartWindow by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var chartTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var chartLoading by remember { mutableStateOf(false) }
+    var chartsMenuOpen by remember { mutableStateOf(false) }
+    val activeChartWindow = if (!offline && q.isBlank()) chartWindow else null
+    LaunchedEffect(activeChartWindow) {
+        if (activeChartWindow == null) return@LaunchedEffect
+        val cached = ChartsStore.cached(activeChartWindow)?.items?.map { it.track }
+        if (cached != null) {
+            chartTracks = cached
+            chartLoading = false
+        } else {
+            chartLoading = true
+            chartTracks = ChartsStore.load(activeChartWindow)?.items?.map { it.track }.orEmpty()
+            chartLoading = false
+        }
+    }
+    if (showResults && Search.tracks.isNotEmpty()) {
+        PreloadListArtwork(listState, Search.tracks.size, 46.dp) { Search.tracks.getOrNull(it)?.artModel("t120x120") }
+    }
 
     BackHandler(enabled = q.isNotEmpty() || Search.searched) { Search.clear() }
     LaunchedEffect(offline) {
@@ -99,12 +128,26 @@ fun SearchScreenGlass() {
         if (Tiles.items.isEmpty() && !offline) Tiles.load(0)
     }
 
-    GlassList {
+    val displayedTiles = if (activeChartWindow != null) chartTracks else tiles
+    val wallEmptyText = stringResource(if (activeChartWindow != null) R.string.charts_empty else R.string.search_idle)
+    GlassList(state = listState) {
         item(key = "head", contentType = "head") {
-            SearchHead(onSubmit = {
-                focus.clearFocus()
-                Search.search(0)
-            })
+            SearchHead(
+                onSubmit = {
+                    focus.clearFocus()
+                    Search.search(0)
+                },
+                onRecognize = {
+                    focus.clearFocus()
+                    showRecognize = true
+                },
+                chartsEnabled = !offline,
+                chartWindow = chartWindow,
+                chartsMenuOpen = chartsMenuOpen,
+                onChartsClick = { chartsMenuOpen = true },
+                onChartsSelect = { chartWindow = it },
+                onChartsDismiss = { chartsMenuOpen = false },
+            )
         }
         when {
             showResults -> results(
@@ -122,16 +165,51 @@ fun SearchScreenGlass() {
                 },
             )
             q.isBlank() -> {
-                coverWall(tiles, if (breathing) time else null, loadMore = { if (!offline) Tiles.loadMore() }) { t ->
-                    Playback.play(controller, tiles, t, autoContinue = !offline)
+                coverWall(
+                    tiles = displayedTiles,
+                    time = if (breathing) time else null,
+                    isLoading = if (activeChartWindow != null) chartLoading else Tiles.loading,
+                    ranked = activeChartWindow != null,
+                    emptyText = wallEmptyText,
+                    loadMore = { if (!offline && activeChartWindow == null) Tiles.loadMore() },
+                ) { t ->
+                    Playback.play(
+                        controller,
+                        displayedTiles,
+                        t,
+                        autoContinue = !offline && activeChartWindow == null,
+                        source = activeChartWindow?.let { "charts:$it" },
+                    )
                 }
             }
         }
     }
+
+    if (showRecognize) {
+        RecognizeDialog(
+            glass = true,
+            onPausePlayback = { controller?.pause() },
+            onPlayTrack = { t -> Playback.play(controller, listOf(t), t) },
+            onSearchQuery = { text ->
+                Search.type(text)
+                Search.search(0)
+            },
+            onDismiss = { showRecognize = false },
+        )
+    }
 }
 
 @Composable
-private fun SearchHead(onSubmit: () -> Unit) {
+private fun SearchHead(
+    onSubmit: () -> Unit,
+    onRecognize: () -> Unit,
+    chartsEnabled: Boolean,
+    chartWindow: String?,
+    chartsMenuOpen: Boolean,
+    onChartsClick: () -> Unit,
+    onChartsSelect: (String?) -> Unit,
+    onChartsDismiss: () -> Unit,
+) {
     val p = LocalGlass.current
     Column(
         Modifier
@@ -149,52 +227,105 @@ private fun SearchHead(onSubmit: () -> Unit) {
             maxLines = 2,
         )
         Spacer(Modifier.height(18.dp))
-        SearchField(onSubmit)
+        SearchField(onSubmit, onRecognize)
         Spacer(Modifier.height(12.dp))
-        if (Search.searched) CategoryPills() else GenreTicker()
+        if (Search.searched) CategoryPills() else {
+            GenreTicker()
+            if (chartsEnabled && Search.query.isBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    val chipText = if (chartWindow != null) {
+                        "${stringResource(R.string.charts_title)} · ${chartsWindowLabel(chartWindow)}"
+                    } else {
+                        stringResource(R.string.charts_title)
+                    }
+                    GlassChip(
+                        chipText,
+                        icon = R.drawable.ic_wave,
+                        active = chartWindow != null,
+                        onClick = onChartsClick,
+                    )
+                    ChartsWindowMenu(
+                        expanded = chartsMenuOpen,
+                        selected = chartWindow,
+                        glass = true,
+                        onSelect = onChartsSelect,
+                        onDismiss = onChartsDismiss,
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(6.dp))
     }
 }
 
 @Composable
-private fun SearchField(onSubmit: () -> Unit) {
+fun GlassSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    onSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     val p = LocalGlass.current
     val shape = RoundedCornerShape(19.dp)
     Row(
-        Modifier
-            .padding(horizontal = 16.dp)
+        modifier
             .fillMaxWidth()
             .height(54.dp)
             .glass(shape, p, shadow = 10.dp)
-            .padding(start = 16.dp, end = 6.dp),
+            .padding(start = 16.dp, end = 6.dp)
+            .semantics { contentDescription = placeholder },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(R.drawable.ic_search), null, tint = p.text2, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (Search.query.isEmpty()) {
-                Text(stringResource(R.string.search_placeholder), style = GlassType.body.copy(fontSize = 16.sp), color = p.text3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (query.isEmpty()) {
+                Text(placeholder, style = GlassType.body.copy(fontSize = 16.sp), color = p.text3, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             BasicTextField(
-                value = Search.query,
-                onValueChange = { Search.type(it) },
+                value = query,
+                onValueChange = onQueryChange,
                 singleLine = true,
                 textStyle = GlassType.body.copy(fontSize = 16.sp, color = p.text),
                 cursorBrush = SolidColor(p.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { if (Search.query.isNotBlank()) onSubmit() }),
+                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (Search.query.isNotEmpty()) {
+        if (query.isNotEmpty()) {
             Box(
-                Modifier.size(42.dp).clip(CircleShape).clickable { Search.clear() },
+                Modifier.size(42.dp).clip(CircleShape).clickable { onQueryChange("") },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(painterResource(R.drawable.ic_clear), stringResource(R.string.cd_clear), tint = p.text2, modifier = Modifier.size(18.dp))
             }
         }
+        trailing?.invoke()
     }
+}
+
+@Composable
+private fun SearchField(onSubmit: () -> Unit, onRecognize: () -> Unit) {
+    val p = LocalGlass.current
+    GlassSearchField(
+        query = Search.query,
+        onQueryChange = { if (it.isEmpty()) Search.clear() else Search.type(it) },
+        placeholder = stringResource(R.string.search_placeholder),
+        onSearch = { if (Search.query.isNotBlank()) onSubmit() },
+        modifier = Modifier.padding(horizontal = 16.dp),
+        trailing = {
+            Box(
+                Modifier.size(42.dp).clip(CircleShape).clickable(onClick = onRecognize),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.recognize_cd), tint = p.accent, modifier = Modifier.size(20.dp))
+            }
+        },
+    )
 }
 
 @Composable
@@ -221,25 +352,30 @@ private fun CategoryPills() {
 @Composable
 private fun GenreTicker() {
     val p = LocalGlass.current
+    val fx = LocalFx.current
+    val nav = LocalNav.current
+    val lifecycle = LocalLifecycleOwner.current
     val scroll = rememberScrollState()
     var cycle by remember { mutableIntStateOf(0) }
     var touching by remember { mutableStateOf(false) }
     val dragged by scroll.interactionSource.collectIsDraggedAsState()
-    val paused = touching || dragged
+    val paused = touching || dragged || !fx.ambientLoops || nav.player
 
-    LaunchedEffect(paused, cycle) {
+    LaunchedEffect(paused, cycle, lifecycle) {
         if (paused || cycle == 0) return@LaunchedEffect
-        var last = withFrameNanos { it }
-        var carry = 0f
-        while (isActive) {
-            val now = withFrameNanos { it }
-            carry += cycle * ((now - last) / 60_000_000_000f)
-            last = now
-            val step = carry.toInt()
-            if (step > 0) {
-                carry -= step
-                val next = scroll.value + step
-                scroll.scrollTo(if (next >= cycle) next - cycle else next)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var last = withFrameNanos { it }
+            var carry = 0f
+            while (isActive) {
+                val now = withFrameNanos { it }
+                carry += cycle * ((now - last) / 60_000_000_000f)
+                last = now
+                val step = carry.toInt()
+                if (step > 0) {
+                    carry -= step
+                    val next = scroll.value + step
+                    scroll.scrollTo(if (next >= cycle) next - cycle else next)
+                }
             }
         }
     }
@@ -391,23 +527,32 @@ private fun LazyListScope.suggestions(
     }
 }
 
-private fun LazyListScope.coverWall(tiles: List<Track>, time: State<Float>?, loadMore: () -> Unit, onPlay: (Track) -> Unit) {
+private fun LazyListScope.coverWall(
+    tiles: List<Track>,
+    time: State<Float>?,
+    isLoading: Boolean,
+    ranked: Boolean,
+    emptyText: String,
+    loadMore: () -> Unit,
+    onPlay: (Track) -> Unit,
+) {
     val blocks = tiles.chunked(6)
-    itemsIndexed(blocks, key = { i, b -> "wall:$i:" + b.first().urn }, contentType = { _, _ -> "wall" }) { i, block ->
-        WallBlock(block, time, onPlay)
-        if (i == blocks.lastIndex) LaunchedEffect(tiles.size) { loadMore() }
+    itemsIndexed(blocks, key = { i, b -> "wall:$ranked:$i:" + b.first().urn }, contentType = { _, _ -> "wall" }) { i, block ->
+        WallBlock(block, time, if (ranked) i * 6 + 1 else 0, onPlay)
+        if (i == blocks.lastIndex) LaunchedEffect(tiles.size, ranked) { loadMore() }
     }
-    if (Tiles.loading) {
+    if (isLoading) {
         item(key = "wall:loading") { Spinner() }
     } else if (tiles.isEmpty()) {
-        item(key = "wall:empty") { EmptyState(R.drawable.ic_search, stringResource(R.string.search_idle)) }
+        item(key = "wall:empty") { EmptyState(R.drawable.ic_search, emptyText) }
     }
 }
 
 @Composable
-private fun WallBlock(block: List<Track>, time: State<Float>?, onPlay: (Track) -> Unit) {
+private fun WallBlock(block: List<Track>, time: State<Float>?, startRank: Int, onPlay: (Track) -> Unit) {
     val gap = 10.dp
     val heroLeft = (block.first().urn.hashCode() and 1) == 0
+    fun rankOf(offset: Int): Int = if (startRank > 0) startRank + offset else 0
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = gap)) {
         val cell = (maxWidth - gap * 2) / 3
         val hero = cell * 2 + gap
@@ -416,11 +561,11 @@ private fun WallBlock(block: List<Track>, time: State<Float>?, onPlay: (Track) -
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             if (top.size == 3) {
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    val big = @Composable { WallTile(top[0], hero, true, time) { onPlay(top[0]) } }
+                    val big = @Composable { WallTile(top[0], hero, true, time, rankOf(0)) { onPlay(top[0]) } }
                     val side = @Composable {
                         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                            WallTile(top[1], cell, false, time) { onPlay(top[1]) }
-                            WallTile(top[2], cell, false, time) { onPlay(top[2]) }
+                            WallTile(top[1], cell, false, time, rankOf(1)) { onPlay(top[1]) }
+                            WallTile(top[2], cell, false, time, rankOf(2)) { onPlay(top[2]) }
                         }
                     }
                     if (heroLeft) {
@@ -433,12 +578,12 @@ private fun WallBlock(block: List<Track>, time: State<Float>?, onPlay: (Track) -
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    top.forEach { t -> WallTile(t, cell, false, time) { onPlay(t) } }
+                    top.forEachIndexed { idx, t -> WallTile(t, cell, false, time, rankOf(idx)) { onPlay(t) } }
                 }
             }
             if (rest.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    rest.forEach { t -> WallTile(t, cell, false, time) { onPlay(t) } }
+                    rest.forEachIndexed { idx, t -> WallTile(t, cell, false, time, rankOf(3 + idx)) { onPlay(t) } }
                 }
             }
         }
@@ -446,9 +591,9 @@ private fun WallBlock(block: List<Track>, time: State<Float>?, onPlay: (Track) -
 }
 
 @Composable
-private fun WallTile(track: Track, size: Dp, hero: Boolean, time: State<Float>?, onClick: () -> Unit) {
+private fun WallTile(track: Track, size: Dp, hero: Boolean, time: State<Float>?, rank: Int = 0, onClick: () -> Unit) {
     val p = LocalGlass.current
-    val current = NowPlaying.urn == track.urn
+    val current by remember(track.urn) { derivedStateOf { NowPlaying.urn == track.urn } }
     val corner = if (hero) 26.dp else 20.dp
     val shape = RoundedCornerShape(corner)
     val phase = remember(track.urn) { (track.urn.hashCode() and 0xff) / 255f * 6.28f }
@@ -476,6 +621,22 @@ private fun WallTile(track: Track, size: Dp, hero: Boolean, time: State<Float>?,
             Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                 Text(track.displayTitle, style = GlassType.rowTitle.copy(fontSize = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(track.displayArtist, style = GlassType.small, color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (rank > 0) {
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(if (hero) 12.dp else 8.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (rank <= 3) p.accent.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.65f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    "#$rank",
+                    style = GlassType.mono.copy(fontSize = if (hero) 12.sp else 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                    color = Color.White,
+                )
             }
         }
         if (current) {

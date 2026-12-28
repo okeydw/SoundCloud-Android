@@ -1,43 +1,52 @@
-name: Баг / Bug report
-description: Что-то работает не так / Something is broken
-labels: [bug]
+name: Сообщить о баге
+description: Описать ошибку или сбой в SoundCloud Android
+title: "[Bug]: "
+labels: ["bug"]
 body:
-  - type: textarea
-    id: what
+  - type: markdown
     attributes:
-      label: Что случилось / What happened
-      description: Что делал, что ожидал и что получил / Steps, expected and actual result
+      value: |
+        Приложите логи из приложения: **Настройки -> Логи -> Экспорт** (в буфер или файлом).
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Версия приложения
+      options:
+        - SoundCloud Full (Glass)
+        - SoundCloud Lite
+        - Обе версии
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Версия приложения / App version
-      description: Настройки → О системе / Settings → About
-      placeholder: 0.4.4
+      label: Номер версии / build
+      placeholder: "0.5.1 (build 21)"
     validations:
       required: true
   - type: input
     id: device
     attributes:
-      label: Устройство и Android / Device and Android version
-      placeholder: Xiaomi Redmi Note 12, Android 14
+      label: Устройство и версия Android
+      placeholder: "Pixel 8, Android 15"
     validations:
       required: true
-  - type: dropdown
-    id: star
+  - type: textarea
+    id: steps
     attributes:
-      label: Подписка Star / Star subscription
-      options:
-        - "Нет / No"
-        - "Да / Yes"
+      label: Как воспроизвести
+      placeholder: "1. Открыл...\n2. Нажал...\n3. Произошло..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Что должно было произойти
+    validations:
+      required: true
   - type: textarea
     id: logs
     attributes:
-      label: Логи / Logs
-      description: Настройки → Логи → Поделиться, вставь сюда / Settings → Logs → Share, paste here
+      label: Логи или скриншот
+      description: Вставьте фрагмент логов или прикрепите скриншот/видео.
       render: text
-  - type: textarea
-    id: screens
-    attributes:
-      label: Скриншоты / Screenshots

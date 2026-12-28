@@ -26,7 +26,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.lazy.LazyListState
@@ -77,7 +78,7 @@ private fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphi
 @Composable
 internal fun ProfileList(state: LazyListState, colors: List<Color>, bottomPadding: Dp = 0.dp, content: LazyListScope.() -> Unit) {
     Box(Modifier.fillMaxSize()) {
-        if (colors.isNotEmpty() && LocalFx.current.mode != FxMode.Off) {
+        if (colors.isNotEmpty() && LocalFx.current.glow) {
             ProfileAura(state, colors, bottomPadding)
         }
         GlassList(state = state, content = content)
@@ -115,36 +116,77 @@ private fun ProfileAura(state: LazyListState, colors: List<Color>, bottomPadding
 fun HeroPanel(
     modifier: Modifier = Modifier,
     glow: Color? = null,
+    glowSecondary: Color? = null,
     shadow: Dp = 18.dp,
+    lit: Boolean = true,
+    horizontalPadding: Dp = 14.dp,
+    backdrop: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val p = LocalGlass.current
+    val fx = LocalFx.current
     val tint = glow ?: p.accent
+    val secondary = glowSecondary ?: tint
+    val shape = RoundedCornerShape(24.dp)
+    val litActive = lit && fx.glow
+    val border = if (litActive) tint.copy(alpha = (if (p.dark) 0.28f else 0.18f) * tint.alpha.coerceIn(0.4f, 1f)) else p.border
     Box(
         modifier
-            .padding(horizontal = 14.dp)
             .fillMaxWidth()
-            .drawBehind {
-                drawRoundRect(
-                    Brush.radialGradient(
-                        listOf(tint.copy(alpha = tint.alpha * (if (p.dark) 0.28f else 0.16f)), Color.Transparent),
-                        center = androidx.compose.ui.geometry.Offset(size.width * 0.15f, 0f),
-                        radius = size.width * 0.9f,
-                    ),
-                    cornerRadius = CornerRadius(30.dp.toPx()),
-                )
-            }
-            .glass(RoundedCornerShape(30.dp), p, shadow = shadow, tint = tint.copy(alpha = tint.alpha * 0.10f))
-            .padding(18.dp),
+            .then(
+                if (litActive) {
+                    Modifier.drawWithCache {
+                        val r1 = size.width * 0.78f
+                        val c1 = Offset(size.width * 0.22f, size.height * 0.35f)
+                        val g1 = Brush.radialGradient(
+                            0f to tint.copy(alpha = tint.alpha * (if (p.dark) 0.20f else 0.12f)),
+                            0.45f to tint.copy(alpha = tint.alpha * (if (p.dark) 0.08f else 0.05f)),
+                            0.78f to tint.copy(alpha = tint.alpha * (if (p.dark) 0.015f else 0.01f)),
+                            1f to Color.Transparent,
+                            center = c1,
+                            radius = r1,
+                        )
+                        val r2 = size.width * 0.68f
+                        val c2 = Offset(size.width * 0.85f, size.height * 0.82f)
+                        val g2 = Brush.radialGradient(
+                            0f to secondary.copy(alpha = secondary.alpha * (if (p.dark) 0.16f else 0.10f)),
+                            0.48f to secondary.copy(alpha = secondary.alpha * (if (p.dark) 0.06f else 0.04f)),
+                            0.82f to secondary.copy(alpha = secondary.alpha * 0.01f),
+                            1f to Color.Transparent,
+                            center = c2,
+                            radius = r2,
+                        )
+                        onDrawBehind {
+                            drawCircle(g1, radius = r1, center = c1)
+                            drawCircle(g2, radius = r2, center = c2)
+                        }
+                    }
+                } else Modifier,
+            )
+            .padding(horizontal = horizontalPadding),
     ) {
-        content()
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (litActive && shadow > 0.dp) {
+                        Modifier.softShadow(shape, shadow, tint.copy(alpha = if (p.dark) 0.24f else 0.12f), shadow / 3)
+                    } else Modifier,
+                )
+                .glass(shape, p, shadow = 0.dp, tint = if (litActive) tint.copy(alpha = tint.alpha * 0.06f) else Color.Unspecified, borderColor = border),
+        ) {
+            if (backdrop != null) backdrop()
+            Box(Modifier.fillMaxWidth().padding(18.dp)) {
+                content()
+            }
+        }
     }
 }
 
 @Composable
 fun AuraRing(spinning: Boolean, colors: List<Color>, corner: Dp, modifier: Modifier = Modifier) {
     val fx = LocalFx.current
-    val angle = if (spinning && fx.idle) {
+    val angle = if (spinning && fx.idle && fx.profileRingSpin) {
         rememberInfiniteTransition(label = "ring").animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "ringA")
     } else null
     val sweep = remember(colors) { colors + colors.first() }
@@ -168,6 +210,7 @@ fun AuraRing(spinning: Boolean, colors: List<Color>, corner: Dp, modifier: Modif
 @Composable
 fun SegmentDock(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val p = LocalGlass.current
+    val fx = LocalFx.current
     val shape = RoundedCornerShape(22.dp)
     BoxWithConstraints(
         modifier
@@ -184,7 +227,7 @@ fun SegmentDock(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
                 .offset(x = x)
                 .width(w)
                 .fillMaxHeight()
-                .softShadow(RoundedCornerShape(17.dp), 10.dp, p.accent.copy(alpha = 0.45f))
+                .then(if (fx.glow) Modifier.softShadow(RoundedCornerShape(17.dp), 10.dp, p.accent.copy(alpha = 0.45f)) else Modifier)
                 .clip(RoundedCornerShape(17.dp))
                 .background(Brush.verticalGradient(listOf(p.glowStrong, p.glow.copy(alpha = 0.05f))))
                 .border(0.75.dp, p.accent.copy(alpha = 0.45f), RoundedCornerShape(17.dp)),
@@ -370,7 +413,6 @@ fun PositionText(active: Boolean, style: androidx.compose.ui.text.TextStyle, col
 
 @Composable
 fun SkeletonRows(count: Int = 6) {
-    val p = LocalGlass.current
     val fx = LocalFx.current
     val shift = if (fx.idle) {
         rememberInfiniteTransition(label = "skel").animateFloat(-1f, 2f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "skelX")
@@ -378,22 +420,22 @@ fun SkeletonRows(count: Int = 6) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         repeat(count) { i ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SkeletonBlock(Modifier.size(46.dp), 12.dp, shift?.value)
+                SkeletonBlock(Modifier.size(46.dp), 12.dp, shift)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    SkeletonBlock(Modifier.fillMaxWidth(0.62f + 0.07f * (i % 3)).height(13.dp), 6.dp, shift?.value)
+                    SkeletonBlock(Modifier.fillMaxWidth(0.62f + 0.07f * (i % 3)).height(13.dp), 6.dp, shift)
                     Spacer(Modifier.height(7.dp))
-                    SkeletonBlock(Modifier.fillMaxWidth(0.34f + 0.05f * (i % 2)).height(10.dp), 5.dp, shift?.value)
+                    SkeletonBlock(Modifier.fillMaxWidth(0.34f + 0.05f * (i % 2)).height(10.dp), 5.dp, shift)
                 }
                 Spacer(Modifier.width(12.dp))
-                SkeletonBlock(Modifier.width(30.dp).height(10.dp), 5.dp, shift?.value)
+                SkeletonBlock(Modifier.width(30.dp).height(10.dp), 5.dp, shift)
             }
         }
     }
 }
 
 @Composable
-private fun SkeletonBlock(modifier: Modifier, corner: Dp, shift: Float?) {
+private fun SkeletonBlock(modifier: Modifier, corner: Dp, shift: androidx.compose.runtime.State<Float>?) {
     val p = LocalGlass.current
     val base = p.text.copy(alpha = 0.07f)
     val hi = p.text.copy(alpha = 0.14f)
@@ -401,10 +443,11 @@ private fun SkeletonBlock(modifier: Modifier, corner: Dp, shift: Float?) {
         modifier
             .clip(RoundedCornerShape(corner))
             .drawBehind {
-                if (shift == null) {
+                val s = shift?.value
+                if (s == null) {
                     drawRect(base)
                 } else {
-                    val x = size.width * shift
+                    val x = size.width * s
                     drawRect(
                         Brush.horizontalGradient(listOf(base, hi, base), startX = x - size.width * 0.6f, endX = x + size.width * 0.6f),
                     )

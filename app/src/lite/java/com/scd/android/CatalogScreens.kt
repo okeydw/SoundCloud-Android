@@ -30,8 +30,8 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -116,9 +116,9 @@ fun CatalogArtistScreen(id: String, onBack: () -> Unit, onPlay: (List<Track>, Tr
     BackHandler(onBack = onBack)
     val scope = rememberCoroutineScope()
     val controller = LocalMediaController.current
-    var artist by remember(id) { mutableStateOf<CatalogArtist?>(null) }
+    var artist by remember(id) { mutableStateOf(CatalogRepo.cachedArtist(id)) }
     var failed by remember(id) { mutableStateOf(false) }
-    var albums by remember(id) { mutableStateOf<List<ArtistAlbum>>(emptyList()) }
+    var albums by remember(id) { mutableStateOf(CatalogRepo.cachedAlbums(id).orEmpty()) }
     var tab by remember(id) { mutableStateOf(CatalogTab.Tracks) }
     var sort by remember(id) { mutableStateOf("popular") }
     val pager = remember(id, sort) { TrackPager(scope) { page, _ -> CatalogRepo.tracksPage(id, sort, page) } }
@@ -127,8 +127,15 @@ fun CatalogArtistScreen(id: String, onBack: () -> Unit, onPlay: (List<Track>, Tr
     var blocking by remember(id) { mutableStateOf(false) }
 
     LaunchedEffect(id) {
-        runCatching { Api.catalogArtist(id) }.onSuccess { artist = it }.onFailure { failed = true }
-        runCatching { Api.catalogArtistAlbums(id) }.onSuccess { albums = it }
+        launch {
+            runCatching { Api.catalogArtist(id) }
+                .onSuccess { artist = it; CatalogRepo.putArtist(id, it) }
+                .onFailure { if (artist == null) failed = true }
+        }
+        launch {
+            runCatching { Api.catalogArtistAlbums(id) }
+                .onSuccess { albums = it; CatalogRepo.putAlbums(id, it) }
+        }
     }
     LaunchedEffect(pager) { pager.refresh() }
 
@@ -234,7 +241,7 @@ fun CatalogArtistScreen(id: String, onBack: () -> Unit, onPlay: (List<Track>, Tr
                     if (!a.bio.isNullOrBlank()) add(CatalogTab.About)
                 }
                 if (tabs.size > 1) {
-                    TabRow(selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0)) {
+                    PrimaryTabRow(selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0)) {
                         tabs.forEach { t ->
                             Tab(selected = tab == t, onClick = { tab = t }, text = {
                                 Text(
@@ -262,12 +269,13 @@ fun CatalogArtistScreen(id: String, onBack: () -> Unit, onPlay: (List<Track>, Tr
                             }
                         }
                     }
-                    items(tracks, key = { "t:" + it.urn }) { t -> TrackRow(track = t, onClick = { Playback.play(controller, tracks, t, source = "catalog:$id", more = { pager.all() }) }) }
-                    if (loading && tracks.isEmpty()) item { CenterSpinner() }
+                    val shownTracks = if (tracks.isEmpty() && sort == "popular") a.popular_tracks else tracks
+                    items(shownTracks, key = { "t:" + it.urn }) { t -> TrackRow(track = t, onClick = { Playback.play(controller, shownTracks, t, source = "catalog:$id", more = { pager.all() }) }) }
+                    if (loading && shownTracks.isEmpty()) item { CenterSpinner() }
                     if (pager.hasMore || pager.error != null) {
                         item { TrackPageFooter(pager) }
                     }
-                    if (!loading && tracks.isEmpty() && pager.error == null) {
+                    if (!loading && shownTracks.isEmpty() && pager.error == null) {
                         item { Text(stringResource(R.string.artist_no_tracks), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
                     }
                 }
@@ -353,14 +361,13 @@ fun AlbumScreen(id: String, onBack: () -> Unit, onPlay: (List<Track>, Track) -> 
                         }
                     }
                 }
+                val albumKey = "album:$id"
+                val albumPlaying = NowPlaying.source == albumKey && NowPlaying.isPlaying
                 Button(
                     enabled = tracks.any(Playback::playable),
-                    onClick = {
-                        val list = tracks.filter(Playback::playable)
-                        if (list.isNotEmpty()) onPlay(list, list.first())
-                    },
+                    onClick = { Playback.toggleContext(controller, albumKey, tracks) },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.play_all)) }
+                ) { Text(stringResource(if (albumPlaying) R.string.album_pause else R.string.play_all)) }
                 Spacer(Modifier.height(8.dp))
             }
             item { AlbumActions("album:catalog:$id", al.title, al.cover_url, SavedAlbumInfo(al.type, primaryArtist = al.primary_artist, year = al.release_year),

@@ -409,6 +409,8 @@ async fn exchange(
     }
 }
 
+const MAX_BODY_BYTES: usize = 32 * 1024 * 1024;
+
 async fn read_body(
     response: wreq::Response,
     deadline: Option<tokio::time::Instant>,
@@ -425,7 +427,12 @@ async fn read_body(
             Err(_) => return Err("the body stalled".to_string()),
             Ok(Some(Err(error))) => return Err(described(&error)),
             Ok(None) => return Ok(body),
-            Ok(Some(Ok(chunk))) => body.extend_from_slice(&chunk),
+            Ok(Some(Ok(chunk))) => {
+                if body.len().saturating_add(chunk.len()) > MAX_BODY_BYTES {
+                    return Err("response body exceeded size limit".to_string());
+                }
+                body.extend_from_slice(&chunk);
+            }
         }
     }
 }

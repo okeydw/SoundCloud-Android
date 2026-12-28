@@ -48,6 +48,40 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        if (data.scheme.equals("sc", ignoreCase = true)) {
+            val raw = data.toString()
+            val partnerRef = PartnerRefFlow.offerIncomingUrl(raw)
+            if (partnerRef != null) {
+                if (Api.sessionId.isNullOrBlank() || Prefs.offline) {
+                    android.widget.Toast.makeText(this, getString(R.string.star_partner_link_staged, partnerRef.slug), android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    val app = applicationContext
+                    App.scope.launch {
+                        runCatching { PartnerRefFlow.flushPending() }
+                            .onSuccess { view ->
+                                if (view?.status == "attached") {
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                        android.widget.Toast.makeText(app, app.getString(R.string.star_partner_applied), android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                            .onFailure { Logs.add("star", "partner ref failed: ${it.javaClass.simpleName}") }
+                    }
+                }
+                return
+            }
+            if (MobileAccessFlow.offerIncomingUrl(raw)) {
+                val id = MobileAccessFlow.pendingId
+                val cb = MobileAuthParser.parse(raw)
+                if (id != null && cb != null) {
+                    App.scope.launch {
+                        runCatching { MobileAccessFlow.submit(id, cb) }
+                            .onFailure { Logs.add("auth", "mobile callback failed: ${it.javaClass.simpleName}") }
+                    }
+                }
+            }
+            return
+        }
         if (data.scheme == "scd") {
             val parsed = QrLink.parse(data.toString())
             when {
@@ -81,7 +115,10 @@ class MainActivity : ComponentActivity() {
 
         handleIntentExtras(intent)
 
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= 33 && savedInstanceState == null &&
+            androidx.core.content.ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
@@ -130,6 +167,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        AndroidPresence.detach(this)
         controllerState.value = null
         controllerFuture?.let { MediaController.releaseFuture(it) }
         super.onDestroy()

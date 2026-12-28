@@ -28,6 +28,7 @@ struct Core {
 struct Client {
     session: Option<Session>,
     relays: Vec<String>,
+    net: Net,
     api: Api,
 }
 
@@ -48,7 +49,7 @@ impl Pending {
         id
     }
     fn start(&self, id: u64) -> Option<watch::Receiver<bool>> {
-        let mut requests = self.requests.lock().ok()?;
+        let mut requests = self.requests.lock().unwrap_or_else(|e| e.into_inner());
         let (sender, started) = requests.get_mut(&id)?;
         if *started {
             return None;
@@ -57,8 +58,11 @@ impl Pending {
         Some(sender.subscribe())
     }
     fn cancel(&self, id: u64) {
-        if let Ok(mut requests) = self.requests.lock()
-            && let Some((sender, _)) = requests.remove(&id)
+        if let Some((sender, _)) = self
+            .requests
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&id)
         {
             sender.send_replace(true);
         }
@@ -148,11 +152,18 @@ impl Core {
             premium: request.premium,
         });
         let mut current = self.client.lock().map_err(|_| "client lock poisoned")?;
-        if let Some(client) = current.as_ref()
-            && client.session == session
+        if let Some(client) = current.as_mut()
             && client.relays == request.relays
         {
-            return Ok(client.api.clone());
+            if client.session == session {
+                return Ok(client.api.clone());
+            }
+            let _entered = self.runtime.enter();
+            let api = Api::new(client.net.clone(), Endpoints::default());
+            api.set_session(session.clone());
+            client.session = session;
+            client.api = api.clone();
+            return Ok(api);
         }
         let _entered = self.runtime.enter();
         let mut config =
@@ -162,11 +173,12 @@ impl Core {
         config.client_prefix = "scm".into();
         config.edge.relays = request.relays.clone();
         let net = Net::new(config).map_err(|_| "Core transport unavailable")?;
-        let api = Api::new(net, Endpoints::default());
+        let api = Api::new(net.clone(), Endpoints::default());
         api.set_session(session.clone());
         *current = Some(Client {
             session,
             relays: request.relays.clone(),
+            net,
             api: api.clone(),
         });
         Ok(api)
@@ -282,7 +294,7 @@ pub unsafe extern "C" fn scd_core_init(input: *const c_char) -> *mut c_char {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn scd_core_prepare() -> u64 {
-    CORE.get().map_or(0, |core| core.pending.prepare())
+    std::panic::catch_unwind(|| CORE.get().map_or(0, |core| core.pending.prepare())).unwrap_or(0)
 }
 
 #[unsafe(no_mangle)]
@@ -310,9 +322,11 @@ pub unsafe extern "C" fn scd_core_cache(input: *const c_char) -> *mut c_char {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn scd_core_cancel(id: u64) {
-    if let Some(core) = CORE.get() {
-        core.pending.cancel(id);
-    }
+    let _ = std::panic::catch_unwind(|| {
+        if let Some(core) = CORE.get() {
+            core.pending.cancel(id);
+        }
+    });
 }
 
 #[unsafe(no_mangle)]

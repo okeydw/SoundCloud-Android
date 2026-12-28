@@ -138,7 +138,19 @@ fun MeScreen(offline: Boolean, onSignOut: () -> Unit, guest: Boolean) {
     val p = LocalGlass.current
     val mine = if (guest) null else userAuraColors(Auras.mine)
     val aura = remember(Library.soundprint, p.accent, mine) { mine ?: auraColors(Library.soundprint, p.accent) }
+    val localVisible = LocalPlaylists.visible
+    val likedPls = Library.likedPlaylists
+    val likedArtistsList = LikedArtists.artists
+    val plAlbums = remember(localVisible) { localVisible.filter { it.savedAlbum } }
+    val plOwn = remember(localVisible) { localVisible.filterNot { it.savedAlbum } }
+    val plRemote = remember(likedPls) { likedPls.distinctBy { it.urn } }
+    val plRemoteAlbums = remember(plRemote, plAlbums) { plRemote.filter { pl -> pl.isAlbum && plAlbums.none { it.source == "album:${pl.urn}" } } }
+    val plLiked = remember(plRemote) { plRemote.filterNot { it.isAlbum } }
+    val plArtists = remember(likedArtistsList) { likedArtistsList.distinctBy { it.urn } }
     val listState = MeMemory.scroll.getOrPut("${tab.name}:$guest") { androidx.compose.foundation.lazy.LazyListState() }
+    if (tab != MeTab.Playlists) {
+        PreloadListArtwork(listState, list.size, 46.dp) { list.getOrNull(it)?.artModel("t120x120") }
+    }
     ProfileList(listState, aura, bottomPadding = 16.dp) {
         item(key = "hero", contentType = "hero") {
             Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp, bottom = 16.dp)) {
@@ -171,6 +183,11 @@ fun MeScreen(offline: Boolean, onSignOut: () -> Unit, guest: Boolean) {
                 pending = playlistsPending,
                 guest = guest,
                 offline = offline,
+                ownBase = plOwn,
+                albums = plAlbums,
+                remoteAlbums = plRemoteAlbums,
+                likedBase = plLiked,
+                artists = plArtists,
                 onCreate = { showCreate = true },
                 onOpen = { nav.push(Screen.PlaylistS(it)) },
                 onArtist = { nav.push(Screen.ArtistS(it)) },
@@ -310,71 +327,82 @@ private fun MeHero(guest: Boolean, aura: List<Color>, customAura: Boolean, onPla
     val p = LocalGlass.current
     val nav = LocalNav.current
     val playlists = LocalPlaylists.visible.size + Library.likedPlaylists.distinctBy { it.urn }.size
-    var auraOpen by remember { mutableStateOf(false) }
-    if (auraOpen) AuraPickerDialog(onDismiss = { auraOpen = false })
-    HeroPanel(glow = aura.first().copy(alpha = .55f), shadow = 0.dp) {
+    HeroPanel(
+        glow = aura.first().copy(alpha = 0.55f),
+        glowSecondary = aura.last(),
+        shadow = 0.dp,
+        backdrop = if (!guest && (Prefs.star || customAura)) {
+            { ProfileStarfieldBackdrop(aura = aura, modifier = Modifier.matchParentSize()) }
+        } else null,
+    ) {
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(84.dp).then(if (!guest && !Prefs.offline) Modifier.pressable { auraOpen = true } else Modifier),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (Prefs.star || customAura) AuraRing(spinning = NowPlaying.isPlaying || customAura, colors = if (customAura) aura else listOf(p.accent) + aura, corner = 26.dp, modifier = Modifier.size(84.dp))
-                    Box(
-                        Modifier
-                            .size(76.dp)
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(Brush.linearGradient(listOf(p.accent, aura.last()))),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val avatar = LocalProfileAvatar.current
-                        if (avatar != null && !guest) {
-                            AsyncImage(
-                                model = Api.artworkUrl(avatar, "t300x300"),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.matchParentSize(),
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+                        if (Prefs.star || customAura) {
+                            AuraRing(
+                                spinning = NowPlaying.isPlaying || customAura,
+                                colors = if (customAura) aura else listOf(p.accent) + aura,
+                                corner = 26.dp,
+                                modifier = Modifier.size(84.dp),
                             )
-                        } else {
-                            Icon(painterResource(R.drawable.ic_user), null, tint = Color.White, modifier = Modifier.size(34.dp))
+                        }
+                        Box(
+                            Modifier
+                                .size(76.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(Brush.linearGradient(listOf(p.accent, aura.last()))),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val avatar = LocalProfileAvatar.current
+                            if (avatar != null && !guest) {
+                                AsyncImage(
+                                    model = Api.artworkUrl(avatar, "t300x300"),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.matchParentSize(),
+                                )
+                            } else {
+                                Icon(painterResource(R.drawable.ic_user), null, tint = Color.White, modifier = Modifier.size(34.dp))
+                            }
                         }
                     }
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (Prefs.star && !guest) StarBadge()
-                        if (guest) GlassChip(stringResource(R.string.me_guest), icon = R.drawable.ic_no_wifi)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (Prefs.star && !guest) StarBadge()
+                            if (!guest) UserTagPill(UserTags.mine, compact = true)
+                            if (guest) GlassChip(stringResource(R.string.me_guest), icon = R.drawable.ic_no_wifi)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        StyledNickText(
+                            name = if (guest) stringResource(R.string.downloads) else Prefs.username ?: "SoundCloud",
+                            nickStyle = if (guest) null else NickStyles.mine,
+                            style = GlassType.title,
+                            fallbackColors = listOf(p.text, p.text, aura.getOrElse(1) { p.accentHover }),
+                            modifier = if (guest) Modifier else Modifier.copyProfileLink(),
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        StatLine(
+                            listOfNotNull(
+                                if (!guest) formatCount(Likes.urns.size) to stringResource(R.string.me_stat_likes) else null,
+                                if (!guest) formatCount(playlists) to stringResource(R.string.me_stat_playlists) else null,
+                                formatCount(Downloads.downloaded.size) to stringResource(R.string.me_stat_offline),
+                            ),
+                        )
                     }
-                    Spacer(Modifier.height(4.dp))
-                    GradientText(
-                        if (guest) stringResource(R.string.downloads) else Prefs.username ?: "SoundCloud",
-                        GlassType.title,
-                        listOf(p.text, p.text, aura.getOrElse(1) { p.accentHover }),
-                        modifier = if (guest) Modifier else Modifier.copyProfileLink(),
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    StatLine(
-                        listOfNotNull(
-                            if (!guest) formatCount(Likes.urns.size) to stringResource(R.string.me_stat_likes) else null,
-                            if (!guest) formatCount(playlists) to stringResource(R.string.me_stat_playlists) else null,
-                            formatCount(Downloads.downloaded.size) to stringResource(R.string.me_stat_offline),
-                        ),
-                    )
                 }
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                WhiteButton(stringResource(R.string.play_your_sound), R.drawable.ic_play, Modifier.weight(1f), onClick = onPlay)
-                Spacer(Modifier.width(10.dp))
-                if (!guest && !Prefs.offline) {
-                    IconOrb(R.drawable.ic_stats, stringResource(R.string.stats_title), size = 48.dp) { nav.push(Screen.StatsS) }
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WhiteButton(stringResource(R.string.play_your_sound), R.drawable.ic_play, Modifier.weight(1f), onClick = onPlay)
                     Spacer(Modifier.width(8.dp))
+                    if (!guest && !Prefs.offline) {
+                        IconOrb(R.drawable.ic_stats, stringResource(R.string.stats_title), size = 48.dp) { nav.push(Screen.StatsS) }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    IconOrb(R.drawable.ic_settings, stringResource(R.string.settings), size = 48.dp, onClick = onMenu)
                 }
-                IconOrb(R.drawable.ic_settings, stringResource(R.string.settings), size = 48.dp, onClick = onMenu)
             }
-        }
     }
 }
 
@@ -382,6 +410,11 @@ private fun LazyListScope.playlistsTab(
     pending: Boolean,
     guest: Boolean,
     offline: Boolean,
+    ownBase: List<LocalPlaylist>,
+    albums: List<LocalPlaylist>,
+    remoteAlbums: List<Playlist>,
+    likedBase: List<Playlist>,
+    artists: List<Artist>,
     onCreate: () -> Unit,
     onOpen: (Playlist) -> Unit,
     onArtist: (String) -> Unit,
@@ -407,8 +440,7 @@ private fun LazyListScope.playlistsTab(
             }
         }
     }
-    val albums = LocalPlaylists.visible.filter { it.savedAlbum }
-    val own = LocalPlaylists.visible.filterNot { it.savedAlbum }.sortedByDescending { Prefs.playlistPinned(it.asPlaylist().urn) }
+    val own = ownBase.sortedByDescending { Prefs.playlistPinned(it.asPlaylist().urn) }
     if (own.isNotEmpty()) {
         item(key = "pl:own:h") { MeSection(R.string.me_your_playlists) }
         items(own, key = { "own:" + it.id }, contentType = { "playlist" }) { pl ->
@@ -423,18 +455,17 @@ private fun LazyListScope.playlistsTab(
             )
         }
     }
-    val remote = Library.likedPlaylists.distinctBy { it.urn }
-    val remoteAlbums = remote.filter { pl -> pl.isAlbum && albums.none { it.source == "album:${pl.urn}" } }
-    val liked = remote.filterNot { it.isAlbum }
-    if (albums.isNotEmpty() || remoteAlbums.isNotEmpty()) {
+    val allAlbums = (albums.map { it.asPlaylist() } + remoteAlbums).sortedByDescending { Prefs.playlistPinned(it.urn) }
+    if (allAlbums.isNotEmpty()) {
         item(key = "pl:albums:h") { MeSection(R.string.search_albums) }
-        items((albums.map { it.asPlaylist() } + remoteAlbums).sortedByDescending { Prefs.playlistPinned(it.urn) }, key = { "album:" + it.urn }, contentType = { "playlist" }) { pl ->
+        items(allAlbums, key = { "album:" + it.urn }, contentType = { "playlist" }) { pl ->
             PlaylistRowGlass(playlist = pl, title = pl.title, subtitle = stringResource(R.string.tracks_count, pl.track_count), onClick = { onOpen(pl) })
         }
     }
+    val liked = likedBase.sortedByDescending { Prefs.playlistPinned(it.urn) }
     if (liked.isNotEmpty()) {
         item(key = "pl:liked:h") { MeSection(R.string.liked_playlists) }
-        items(liked.sortedByDescending { Prefs.playlistPinned(it.urn) }, key = { "liked:" + it.urn }, contentType = { "playlist" }) { pl ->
+        items(liked, key = { "liked:" + it.urn }, contentType = { "playlist" }) { pl ->
             PlaylistRowGlass(
                 playlist = pl,
                 title = pl.title,
@@ -443,7 +474,6 @@ private fun LazyListScope.playlistsTab(
             )
         }
     }
-    val artists = LikedArtists.artists.distinctBy { it.urn }
     if (artists.isNotEmpty()) {
         item(key = "pl:artists:h") { MeSection(R.string.me_artists) }
         items(artists, key = { "artist:" + it.urn }, contentType = { "artist" }) { a ->

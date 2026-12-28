@@ -1,6 +1,14 @@
 #pragma once
 
+#include <cstdint>
+#include <string>
+
 inline std::string statusText(const std::string& value) {
+    size_t codePoints = 0;
+    for (unsigned char ch : value) {
+        if ((ch & 0xc0) != 0x80) ++codePoints;
+    }
+    if (codePoints == 1 && value.size() <= 125) return value + "\xE2\x80\x8B";
     if (value.size() <= 128) return value;
     size_t end = 128;
     while (end && (static_cast<unsigned char>(value[end]) & 0xc0) == 0x80) --end;

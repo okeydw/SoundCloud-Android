@@ -2,6 +2,12 @@ use jni::JNIEnv;
 use jni::objects::{JObject, JString};
 use jni::sys::{jlong, jstring};
 use std::ffi::{CStr, CString, c_char};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+fn error_string(env: &mut JNIEnv, message: &str) -> jstring {
+    env.new_string(message)
+        .map_or(std::ptr::null_mut(), |s| s.into_raw())
+}
 
 fn call(
     mut env: JNIEnv,
@@ -9,15 +15,16 @@ fn call(
     operation: unsafe extern "C" fn(*const c_char) -> *mut c_char,
 ) -> jstring {
     let Ok(input) = env.get_string(&input) else {
-        return std::ptr::null_mut();
+        let _ = env.exception_clear();
+        return error_string(&mut env, "{\"error\":\"invalid JNI input\"}");
     };
     let input: String = input.into();
     let Ok(input) = CString::new(input) else {
-        return std::ptr::null_mut();
+        return error_string(&mut env, "{\"error\":\"invalid NUL byte in input\"}");
     };
     let output = unsafe { operation(input.as_ptr()) };
     if output.is_null() {
-        return std::ptr::null_mut();
+        return error_string(&mut env, "{\"error\":\"null core output\"}");
     }
     let result = env.new_string(unsafe { CStr::from_ptr(output) }.to_string_lossy());
     unsafe { super::scd_core_free(output) };
@@ -30,7 +37,8 @@ pub extern "system" fn Java_com_scd_android_NativeCoreBindings_nativeInit(
     _: JObject,
     input: JString,
 ) -> jstring {
-    call(env, input, super::scd_core_init)
+    catch_unwind(AssertUnwindSafe(|| call(env, input, super::scd_core_init)))
+        .unwrap_or(std::ptr::null_mut())
 }
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_scd_android_NativeCoreBindings_nativeExecute(
@@ -38,7 +46,8 @@ pub extern "system" fn Java_com_scd_android_NativeCoreBindings_nativeExecute(
     _: JObject,
     input: JString,
 ) -> jstring {
-    call(env, input, super::scd_core_execute)
+    catch_unwind(AssertUnwindSafe(|| call(env, input, super::scd_core_execute)))
+        .unwrap_or(std::ptr::null_mut())
 }
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_scd_android_NativeCoreBindings_nativeCache(
@@ -46,14 +55,15 @@ pub extern "system" fn Java_com_scd_android_NativeCoreBindings_nativeCache(
     _: JObject,
     input: JString,
 ) -> jstring {
-    call(env, input, super::scd_core_cache)
+    catch_unwind(AssertUnwindSafe(|| call(env, input, super::scd_core_cache)))
+        .unwrap_or(std::ptr::null_mut())
 }
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_scd_android_NativeCoreBindings_nativePrepare(
     _: JNIEnv,
     _: JObject,
 ) -> jlong {
-    super::scd_core_prepare() as jlong
+    catch_unwind(|| super::scd_core_prepare() as jlong).unwrap_or(0)
 }
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_scd_android_NativeCoreBindings_nativeCancel(
@@ -61,5 +71,5 @@ pub extern "system" fn Java_com_scd_android_NativeCoreBindings_nativeCancel(
     _: JObject,
     id: jlong,
 ) {
-    super::scd_core_cancel(id as u64);
+    let _ = catch_unwind(|| super::scd_core_cancel(id as u64));
 }

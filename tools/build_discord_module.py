@@ -55,8 +55,9 @@ def build(args, work):
         classes = work / "classes"
         classes.mkdir()
         javac = jdk / "bin" / ("javac" + ext)
+        interface_src = ROOT / "core/src/main/java" / (interface + ".java")
         subprocess.run([javac, "--release", "8", "-classpath", os.pathsep.join(map(str,[android,*jars])),
-                        "-d", classes, SOURCE / "java" / (interface + ".java"),
+                        "-d", classes, interface_src,
                         SOURCE / "module" / (bridge + ".java")], check=True)
         api_jar = work / "interface.jar"
         api_jar.write_bytes(pack({interface + ".class": (classes/(interface + ".class")).read_bytes()}))
@@ -73,7 +74,7 @@ def build(args, work):
             lib = work / "libdiscord_partner_sdk.so"
             lib.write_bytes(aar.read("jni/" + abi + "/" + lib.name))
             native = work / "libscd_presence.so"
-            subprocess.run([clang, "--target=" + triple + "26", "-std=c++17", "-Oz", "-fPIC", "-shared",
+            subprocess.run([clang, "--target=" + triple + "26", "-std=c++17", "-Oz", "-DNDEBUG", "-fPIC", "-shared",
                             "-static-libstdc++", "-fvisibility=hidden", "-fvisibility-inlines-hidden",
                             "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections,--exclude-libs,ALL",
                             "-Wl,-z,max-page-size=16384,-soname,libscd_presence.so,--build-id=none,-s",
@@ -98,7 +99,7 @@ def build(args, work):
     manifest.update(fingerprint(args.output.read_bytes()))
     print(f"{args.output.name}  {manifest['size']:,} bytes")
     INDEX.parent.mkdir(parents=True, exist_ok=True)
-    INDEX.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    INDEX.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

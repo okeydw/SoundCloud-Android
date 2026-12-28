@@ -1,28 +1,77 @@
-## [0.5.0] Year in review
-
+## [0.5.1] **Year in review, Shazam and a new design**
 [Русский](../CHANGELOG.md)
 
-### Year in review
+![SoundCloud Android 0.5.1](https://raw.githubusercontent.com/okeydw/SoundCloud-Android/4275a52e2ed2092c1c99e9ef168ad499f07263a1/0.5.1/00-banner-en.webp)
 
-You'll see your year in review when you sign in. To see it again, open Statistics.
+### Added
 
-### Library and artwork
+- Shazam - search for music by sound right from the app
 
-- Your profile picture is saved on your device.
+- Top charts for 24h, 7d or 30d
 
-- New likes appear at the top.
+- You can now buy Star on mobile, with all Star features (and even more than in official SC)
+
+- Tag shop
+
+- Profile customization
+
+- Artist list on tap in the player
+
+- Battery saver mode
+
+- Fine-grained effects settings
+
+- Winter app icons
+
+- Genre highlight when selecting a track in a list
+
+- Equalizer effects (native without sc-audio - won't sound 1:1 like Desktop, but runs much lighter)
+
+- Export logs as a file
+
+### Changed
+
+- Improved security on rooted devices
+
+- Redesigned Year in review
+
+- Improved the lyrics system
+
+- Reworked the UI/UX of Settings, Wave, Equalizer and Soundprint
+
+- Split Full and Lite settings styling - bless optimization
+
+- Updated Core plus a few of my own tweaks: better networking, search, relay rotation and player
+
+### Fixed
+
+- Saving lyrics from LRCLIB no longer throws a network error
+
+- Cache system ✨
+
+- The missing likes bug should be gone
+
+**Something broke? - Issues are your friend**
+
+---
+
+## [0.5.0] Year in review
+[Русский](../CHANGELOG.md)
+
+Open the app in December to see your recap if you’ve logged at least 20 plays this year. To watch it again, open Statistics and tap the card above the date range.
+
+### Library
+
+- Your profile picture stays available offline, even after a restart. The app checks for a new picture when you reconnect.
+- New likes appear at the top. Fixed older likes disappearing after you liked or downloaded a track or restarted the app.
 
 ### SoundCloud Core
 
-- We added Rust crates for API requests.
+API requests now use the Rust crates from SoundCloud Core. Fixed automatic switching between relays.
 
-### Fixes
+### Playback
 
-- Fixed tracks disappearing from your likes after you liked another track.
-
-- Fixed the HLS bug that played a preview instead of the full track.
-
-- Fixed automatic relay switching.
+The player selects the full HLS track when available. It could previously play the preview instead.
 
 ---
 

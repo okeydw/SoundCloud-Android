@@ -3,6 +3,17 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.5.1-beta.1)'
+        required: true
+        type: string
+      prerelease:
+        description: 'Publish as GitHub Pre-release (hides from app update banner)'
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -17,13 +28,29 @@ jobs:
         with:
           packages: platform-tools
 
+      - name: Cache Android NDK and CMake
+        id: ndk-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/ndk/30.0.15729638
+            ${{ env.ANDROID_HOME }}/cmake/4.1.2
+          key: android-ndk-30.0.15729638-cmake-4.1.2
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/core -> target
+          key: android-core
+
       - name: SoundCloud Core toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build clang libclang-dev
           rustup toolchain install 1.99.1 --profile minimal
           rustup target add --toolchain 1.99.1 aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
-          sdkmanager 'ndk;30.0.15729638' 'cmake;4.1.2'
+          if [ "${{ steps.ndk-cache.outputs.cache-hit }}" != "true" ]; then
+            sdkmanager 'ndk;30.0.15729638' 'cmake;4.1.2'
+          fi
           cargo +1.99.1 test --locked --manifest-path native/core/Cargo.toml --lib
 
       - uses: actions/setup-java@v5
@@ -36,19 +63,59 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Check tag matches versionName
+      - name: Resolve release metadata
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          VERSION="$(./gradlew -q :app:printVersionName | tail -n 1)"
-          TAG="${GITHUB_REF_NAME#v}"
-          if [ "$VERSION" != "$TAG" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $VERSION"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            RAW_TAG="$INPUT_TAG"
+          else
+            RAW_TAG="$REF_NAME"
+          fi
+          case "$RAW_TAG" in
+            v*) ;;
+            *)
+              echo "::error::Tag $RAW_TAG must start with v"
+              exit 1
+              ;;
+          esac
+          TAG_VERSION="${RAW_TAG#v}"
+          BASE_VERSION="${TAG_VERSION%%-*}"
+          APP_VERSION="$(./gradlew -q :app:printVersionName | tail -n 1)"
+          if [ "$APP_VERSION" != "$BASE_VERSION" ]; then
+            echo "::error::Tag $RAW_TAG (base $BASE_VERSION) does not match versionName $APP_VERSION"
             exit 1
           fi
+          PRERELEASE=false
+          case "$RAW_TAG" in
+            *-*) PRERELEASE=true ;;
+          esac
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$INPUT_PRERELEASE" = "true" ]; then
+            PRERELEASE=true
+          fi
+          if [ "$PRERELEASE" = "true" ]; then
+            MAKE_LATEST=false
+          else
+            MAKE_LATEST=true
+          fi
+          {
+            echo "tag=$RAW_TAG"
+            echo "version=$TAG_VERSION"
+            echo "base_version=$BASE_VERSION"
+            echo "prerelease=$PRERELEASE"
+            echo "make_latest=$MAKE_LATEST"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Decode keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+        run: |
+          umask 077
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
 
       - name: Build signed release
         env:
@@ -56,31 +123,48 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+        run: ./gradlew --no-configuration-cache assembleRelease
 
       - name: Extract changelog section
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          BASE_VERSION: ${{ steps.meta.outputs.base_version }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          awk -v v="$VERSION" '
-            $0 ~ "^## \\[" v "\\]" {p=1; print; next}
-            p && /^## \[/ {exit}
-            p {print}
-          ' CHANGELOG.md > release_notes.md
-          if [ ! -s release_notes.md ]; then echo "Release $GITHUB_REF_NAME" > release_notes.md; fi
+          extract_section() {
+            awk -v v="$1" '
+              index($0, "## [" v "]") == 1 {p=1; print; next}
+              p && /^## \[/ {exit}
+              p {print}
+            ' CHANGELOG.md
+          }
+          extract_section "$VERSION" > release_notes.md
+          if [ ! -s release_notes.md ]; then
+            extract_section "$BASE_VERSION" > release_notes.md
+          fi
+          if [ ! -s release_notes.md ]; then
+            if [ "$PRERELEASE" = "true" ]; then
+              echo "Pre-release $TAG" > release_notes.md
+            else
+              echo "Release $TAG" > release_notes.md
+            fi
+          fi
 
       - name: Collect APKs and check the module digest
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
           mkdir -p dist
           LITE="$(ls app/build/outputs/apk/lite/release/*.apk | head -n 1)"
           FULL="$(ls app/build/outputs/apk/full/release/*.apk | head -n 1)"
           test -n "$LITE" && test -n "$FULL"
           cp "$LITE" "dist/SoundCloud-Lite-v$VERSION.apk"
           cp "$FULL" "dist/SoundCloud-Full-v$VERSION.apk"
-          MODULE=distribution/SoundCloud-Discord.zip
+          TOKEN="$(curl -fsSL 'https://ghcr.io/token?service=ghcr.io&scope=repository:okeydw/soundcloud-android-discord:pull' | jq -er .token)"
           for APK in "$LITE" "$FULL"; do
             DIGEST="$(unzip -p "$APK" assets/discord-presence.json | jq -er .sha256)"
-            echo "$DIGEST  $MODULE" | sha256sum -c -
+            curl -fsSI -H "Authorization: Bearer $TOKEN" "https://ghcr.io/v2/okeydw/soundcloud-android-discord/blobs/sha256:$DIGEST" > /dev/null
           done
           ls -la dist
 
@@ -106,6 +190,8 @@ jobs:
           fi
 
       - name: Checksums and signing certificate
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           cd dist
           sha256sum *.apk > SHA256SUMS.txt
@@ -117,10 +203,10 @@ jobs:
             echo ""
             echo "**Какой APK качать:**"
             echo ""
-            echo "- \`SoundCloud-Full-v${GITHUB_REF_NAME#v}.apk\` — SoundCloud, новый Glass-дизайн (\`com.scd.android.full\`)"
-            echo "- \`SoundCloud-Lite-v${GITHUB_REF_NAME#v}.apk\` — SoundCloud Lite, привычный интерфейс (\`com.scd.android\`)"
+            echo "- \`SoundCloud-Full-v$VERSION.apk\` - SoundCloud, новый Glass-дизайн (\`com.scd.android.full\`)"
+            echo "- \`SoundCloud-Lite-v$VERSION.apk\` - SoundCloud Lite, привычный интерфейс (\`com.scd.android\`)"
             echo ""
-            echo "Можно поставить оба сразу — загрузки и плейлисты у них общие."
+            echo "Можно поставить оба сразу - загрузки и плейлисты у них общие."
             echo ""
             echo "Discord Rich Presence в Full и Lite скачивается из GitHub Packages при первом включении в настройках аккаунта."
             echo ""
@@ -134,12 +220,25 @@ jobs:
             echo '```'
           } >> release_notes.md
 
+      - name: Upload release APKs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apks
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.event_name == 'workflow_dispatch' && github.sha || '' }}
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          make_latest: ${{ steps.meta.outputs.make_latest }}
           files: |
             dist/*.apk
-            dist/SHA256SUMS.txt
           body_path: release_notes.md
           generate_release_notes: true
           fail_on_unmatched_files: true

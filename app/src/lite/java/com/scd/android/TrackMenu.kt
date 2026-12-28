@@ -204,7 +204,11 @@ fun PlaylistPickDialog(track: Track, onDismiss: () -> Unit) {
                     ) {
                         PlaylistArtwork(pl.asPlaylist(), 40.dp, 6.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text(pl.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(pl.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (pl.syncing) {
+                            Icon(painterResource(R.drawable.ic_refresh), stringResource(R.string.playlist_syncing),
+                                Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }

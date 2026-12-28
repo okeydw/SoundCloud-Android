@@ -1,14 +1,27 @@
-name: Идея / Feature request
-description: Предложить новую функцию / Suggest a feature
-labels: [enhancement]
+name: Предложить идею
+description: Предложить новую функцию или улучшение для SoundCloud Android
+title: "[Feature]: "
+labels: ["enhancement"]
 body:
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Куда добавить
+      options:
+        - SoundCloud Full (Glass)
+        - SoundCloud Lite
+        - Обе версии
+    validations:
+      required: true
   - type: textarea
     id: idea
     attributes:
-      label: Что хочется / What you want
+      label: Суть предложения
+      placeholder: Подробно опишите, что хочется добавить или улучшить.
     validations:
       required: true
   - type: textarea
     id: why
     attributes:
-      label: Зачем / Why it helps
+      label: Зачем это нужно
+      placeholder: Какую задачу или неудобство это решает?

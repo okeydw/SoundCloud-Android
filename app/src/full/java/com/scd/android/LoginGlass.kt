@@ -214,6 +214,8 @@ fun GlassLoginScreen(onGuest: () -> Unit) {
                     color = p.text2,
                     modifier = Modifier.clip(CircleShape).pressable { showPull = true }.padding(horizontal = 12.dp, vertical = 10.dp),
                 )
+                Spacer(Modifier.height(10.dp))
+                QuickLoginBar(glass = true, onSignedIn = { sid -> SessionGuard.signIn(context, sid) })
                 if (Downloads.downloaded.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     OrDivider()

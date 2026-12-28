@@ -169,18 +169,20 @@ fun PlaylistDetail(playlist: Playlist, offline: Boolean) {
     }
 
     val aura = remember(tracks, p.accent) { auraColors(tracks, p.accent) }
-    val ordered = sorting.tracks(tracks)
+    val ordered = remember(tracks, sorting.order) { sorting.tracks(tracks) }
     val playable = ordered.filter(Playback::playable)
     val whole: suspend () -> List<Track> = { collectTrackPages { Library.playlistPage(playlist.urn, it, fresh = false, offline = offline) } }
 
-    GlassList {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    PreloadListArtwork(listState, ordered.size, 46.dp) { ordered.getOrNull(it)?.artModel("t120x120") }
+    GlassList(state = listState) {
         item(key = "top") {
             ScreenTop(null, onBack = { nav.pop() }) {
                 IconOrb(R.drawable.ic_more_vert, stringResource(R.string.cd_more), size = 42.dp, iconSize = 18.dp) { menu = true }
             }
         }
         item(key = "hero") {
-            HeroPanel(glow = aura.first()) {
+            HeroPanel(glow = aura.first(), glowSecondary = aura.last(), lit = true) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     CrateStack(playlist.copy(title = title), tracks)
                     Spacer(Modifier.height(14.dp))
@@ -266,7 +268,7 @@ fun PlaylistDetail(playlist: Playlist, offline: Boolean) {
                 }
             }
         }
-        val shown = if (filter.active) filterTracks(ordered, filter.query) else ordered
+        val shown = if (filter.active) sorting.tracks(filterTracks(tracks, filter.query)) else ordered
         if (filter.open) {
             item(key = "search", contentType = "search") { LocalSearchField(filter, if (filter.active) shown.size else null) }
         }
@@ -543,7 +545,7 @@ fun ArtistDetail(urn: String, offline: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val p = LocalGlass.current
-    val profile = remember(urn, offline) { ArtistProfileState(urn) }
+    val profile = remember(urn, offline) { if (offline) ArtistProfileState(urn) else ArtistProfileState.cached(urn) }
     var tab by rememberSaveable(urn) { mutableStateOf(ArtistTab.Tracks) }
     var radioBusy by remember(urn) { mutableStateOf(false) }
     var blocking by remember(urn) { mutableStateOf(false) }
@@ -551,6 +553,8 @@ fun ArtistDetail(urn: String, offline: Boolean) {
         if (!offline) {
             launch { Follows.load(urn) }
             launch { Auras.load(urn) }
+            launch { NickStyles.load(urn) }
+            launch { UserTags.load(urn) }
         }
     }
 
@@ -574,10 +578,13 @@ fun ArtistDetail(urn: String, offline: Boolean) {
     val catalog = remember(tracks) { if (offline) null else CatalogRepo.findCatalogFor(urn, tracks) }
 
     val profileScroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    if (tab == ArtistTab.Tracks) {
+        PreloadListArtwork(profileScroll, tracks.size, 46.dp) { tracks.getOrNull(it)?.artModel("t120x120") }
+    }
     ProfileList(profileScroll, userAura.orEmpty()) {
         item(key = "top") { ScreenTop(null, onBack = { nav.pop() }) }
         item(key = "hero") {
-            HeroPanel(glow = if (userAura != null) aura.first().copy(alpha = .55f) else aura.first()) {
+            HeroPanel(glow = if (userAura != null) aura.first().copy(alpha = 0.55f) else aura.first(), glowSecondary = aura.last(), lit = true) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(124.dp), contentAlignment = Alignment.Center) {
                         AuraRing(spinning = userAura != null || (NowPlaying.isPlaying && NowPlaying.artistUrn == urn), colors = aura, corner = 62.dp, modifier = Modifier.size(124.dp))
@@ -595,8 +602,9 @@ fun ArtistDetail(urn: String, offline: Boolean) {
                     }
                     Spacer(Modifier.height(12.dp))
                     Eyebrow(stringResource(R.string.catalog_sc_profile), color = p.text3)
+                    UserTagPill(UserTags.of(urn), modifier = Modifier.padding(top = 6.dp), compact = true)
                     Spacer(Modifier.height(4.dp))
-                    GradientText(artist?.username ?: "…", GlassType.hero.copy(textAlign = TextAlign.Center), listOf(p.text) + aura, maxLines = 2)
+                    StyledNickText(artist?.username ?: "…", NickStyles.of(urn), GlassType.hero.copy(textAlign = TextAlign.Center), listOf(p.text) + aura, maxLines = 2)
                     val a = artist
                     val place = listOfNotNull(a?.city?.takeIf { it.isNotBlank() }, a?.country_code?.takeIf { it.isNotBlank() }).joinToString(", ")
                     if (place.isNotEmpty()) {
@@ -700,7 +708,7 @@ fun ArtistDetail(urn: String, offline: Boolean) {
             }
             Spacer(Modifier.height(14.dp))
         }
-        if (!offline && (profile.loading || profile.failed)) {
+        if (!offline && (profile.failed || (profile.loading && profile.artist == null))) {
             item(key = "artist:status") {
                 ArtistProfileStatus(profile) { scope.launch { profile.load() } }
             }
@@ -791,7 +799,9 @@ fun ShelfDetail(id: String) {
     val shelf = Recommendations.shelves.firstOrNull { it.id == id }
     val tracks = shelf?.tracks.orEmpty()
     val (titleRes, descRes) = shelfTitles(id)
-    GlassList {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    PreloadListArtwork(listState, tracks.size, 46.dp) { tracks.getOrNull(it)?.artModel("t120x120") }
+    GlassList(state = listState) {
         item(key = "top") { ScreenTop(null, onBack = { nav.pop() }) }
         item(key = "hero") {
             CollectionHero(stringResource(R.string.tab_flow), stringResource(titleRes), stringResource(descRes), tracks, autoContinue = true, key = "shelf:$id")
@@ -821,7 +831,9 @@ fun GenreDetail(key: String, label: String, offline: Boolean) {
     val fromPrint = remember(Library.soundprint, key) { Library.soundprint.filter { genresMatch(it, key) } }
     val tracks = (pager.items.filter { genresMatch(it, key) } + fromPrint).distinctBy { it.urn }
     val whole: suspend () -> List<Track> = { (pager.all().filter { genresMatch(it, key) } + fromPrint).distinctBy { it.urn } }
-    GlassList {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    PreloadListArtwork(listState, tracks.size, 46.dp) { tracks.getOrNull(it)?.artModel("t120x120") }
+    GlassList(state = listState) {
         item(key = "top") { ScreenTop(null, onBack = { nav.pop() }) }
         item(key = "hero") {
             CollectionHero(stringResource(R.string.soundprint_short), label, stringResource(R.string.genre_from_likes), tracks, autoContinue = false, key = "genre:$key", more = whole)

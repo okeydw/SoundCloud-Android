@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,20 +68,33 @@ fun GlassTrackRow(
     note: String? = null,
 ) {
     val p = LocalGlass.current
-    val current = NowPlaying.urn == track.urn
+    val fx = LocalFx.current
+    val current by remember(track.urn) { derivedStateOf { NowPlaying.urn == track.urn } }
+    val highlightMode = if (current) Prefs.trackHighlightColor else "none"
+    val showHighlight = current && highlightMode != "none"
+    val hl = if (showHighlight && fx.glow) {
+        remember(highlightMode, track.genre, p.accent) {
+            if (highlightMode == "genre") {
+                track.genre?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let(::genreColor) ?: p.accent
+            } else p.accent
+        }
+    } else p.accent
     var menu by remember { mutableStateOf(false) }
     if (menu) TrackActionsSheet(track, onDismiss = { menu = false }, onRemove = onRemove, onPlay = onClick)
     val locked = !Playback.playable(track) || dimmed
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(14.dp)
     Row(
         modifier
             .fillMaxWidth()
             .clip(shape)
             .then(
-                if (current) {
+                if (showHighlight) {
                     Modifier
-                        .background(Brush.horizontalGradient(listOf(p.glowStrong.copy(alpha = 0.35f), p.glow.copy(alpha = 0.04f))))
-                        .border(0.75.dp, p.accent.copy(alpha = 0.45f), shape)
+                        .background(
+                            if (fx.glow) Brush.horizontalGradient(listOf(hl.copy(alpha = if (p.dark) 0.20f else 0.14f), p.fillTop))
+                            else Brush.horizontalGradient(listOf(p.fillTop, p.fillMid)),
+                        )
+                        .border(0.75.dp, if (fx.glow) hl.copy(alpha = 0.40f) else p.borderHi, shape)
                 } else Modifier,
             )
             .combinedClickable(onClick = { if (!locked) onClick() }, onLongClick = { menu = true })
@@ -88,6 +102,16 @@ fun GlassTrackRow(
             .graphicsLayer { alpha = if (locked) 0.42f else 1f },
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (showHighlight) {
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .height(26.dp)
+                    .clip(CircleShape)
+                    .background(if (fx.glow) hl else p.text2),
+            )
+            Spacer(Modifier.width(7.dp))
+        }
         Box(Modifier.size(46.dp)) {
             Artwork(track.visibleArtModel("t120x120"), Modifier.size(46.dp), corner = 12.dp)
             if (current) {
@@ -101,15 +125,16 @@ fun GlassTrackRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
+            val marquee = current && fx.idle
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     track.displayTitle,
                     style = GlassType.rowTitle,
                     color = p.text,
                     maxLines = 1,
-                    softWrap = !current,
-                    overflow = if (current) TextOverflow.Clip else TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).then(if (current) Modifier.basicMarquee() else Modifier),
+                    softWrap = !marquee,
+                    overflow = if (marquee) TextOverflow.Clip else TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).then(if (marquee) Modifier.basicMarquee() else Modifier),
                 )
             }
             Spacer(Modifier.height(2.dp))
@@ -147,11 +172,12 @@ fun LazyListScope.trackItems(
     note: (@Composable (Track) -> String)? = null,
 ) {
     items(tracks, key = { "t:" + it.urn }, contentType = { "track" }) { t ->
+        val offlineAvailable = remember(t.urn, Downloads.downloaded, dimUndownloaded) { !dimUndownloaded || Playback.offlineReady(t) }
         GlassTrackRow(
             track = t,
             onClick = { onPlay(t) },
             modifier = Modifier.padding(horizontal = 12.dp),
-            dimmed = dimUndownloaded && !Downloads.isDownloaded(t.urn),
+            dimmed = !offlineAvailable,
             trailing = trailing?.let { slot -> @Composable { slot(t) } },
             onRemove = onRemove?.let { remove -> { remove(t) } },
             note = note?.invoke(t),
@@ -162,7 +188,7 @@ fun LazyListScope.trackItems(
 @Composable
 fun TrackCard(track: Track, onClick: () -> Unit, width: Dp = 138.dp) {
     val p = LocalGlass.current
-    val current = NowPlaying.urn == track.urn
+    val current by remember(track.urn) { derivedStateOf { NowPlaying.urn == track.urn } }
     Column(Modifier.width(width).pressable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
             Artwork(
@@ -237,12 +263,26 @@ fun ArtistRowGlass(name: String, avatar: String?, subtitle: String?, onClick: ()
             .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = Api.artworkUrl(avatar, "t120x120"),
-            contentDescription = null,
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier.size(52.dp).clip(CircleShape).background(p.fillTop),
-        )
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).background(p.fillTop),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (avatar.isNullOrBlank()) {
+                Icon(
+                    painterResource(R.drawable.ic_user),
+                    contentDescription = null,
+                    tint = p.text2,
+                    modifier = Modifier.size(24.dp),
+                )
+            } else {
+                AsyncImage(
+                    model = Api.artworkUrl(avatar, "t120x120"),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(name, style = GlassType.rowTitle, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

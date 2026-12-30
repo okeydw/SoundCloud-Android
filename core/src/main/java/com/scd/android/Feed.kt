@@ -28,14 +28,28 @@ object WaveState {
         lastPositionMs = positionMs.coerceAtLeast(0L)
     }
 
+    private fun personalizeWave(
+        batch: List<Track>,
+        known: Set<String> = emptySet(),
+    ): List<Track> {
+        val filtered = batch.filter {
+            (!it.unavailable || Prefs.playBlocked) &&
+                !it.hidden &&
+                it.urn !in known &&
+                !TasteProfile.isRecentlySkipped(it.urn) &&
+                (!Prefs.waveHideLiked || !Likes.isLiked(it.urn))
+        }.distinctBy { it.urn }
+        return TasteProfile.rerank(
+            tracks = filtered,
+            discoveryLevel = Prefs.waveDiscovery,
+            timeAware = Prefs.waveTimeAware,
+            maxPerArtist = 2,
+        )
+    }
+
     suspend fun more(): List<Track> = withContext(Dispatchers.Main) {
         WaveFeedback.flush(cursor)?.let { cursor = it }
         val known = tracks.map { it.urn }.toHashSet()
-        fun usable(list: List<Track>) = list.filter {
-            (!it.unavailable || Prefs.playBlocked) &&
-                it.urn !in known &&
-                (!Prefs.waveHideLiked || !Likes.isLiked(it.urn))
-        }.distinctBy { it.urn }
         var fresh = emptyList<Track>()
         for (attempt in 0 until 4) {
             val batch = when (attempt) {
@@ -47,8 +61,19 @@ object WaveState {
                 2 -> tracks.lastOrNull()?.urn?.let { Api.waveFromTrack(it) }.orEmpty()
                 else -> Api.waveTracks(LocalRadio.CURSOR).first
             }
-            fresh = usable(batch)
+            fresh = personalizeWave(batch, known)
             if (fresh.isNotEmpty()) break
+        }
+        // Blend in personalized tracks discovered from likes & downloads
+        val personal = runCatching {
+            PersonalDiscovery.discover(
+                limit = 6,
+                excludeUrns = known + fresh.map { it.urn },
+                hideLibraryTracks = Prefs.waveHideLiked,
+            )
+        }.getOrDefault(emptyList())
+        if (personal.isNotEmpty()) {
+            fresh = TasteProfile.rerank((fresh + personal).distinctBy { it.urn }, maxPerArtist = 2)
         }
         if (fresh.isEmpty()) {
             Logs.add("wave", "no new tracks after ${tracks.size}")
@@ -85,14 +110,18 @@ object WaveState {
                 }
                 val (batch, next) = Api.waveTracks(null)
                 if (batch.isEmpty() && tracks.isNotEmpty()) return@launch
-                val playable = batch.filter {
-                    (!it.unavailable || Prefs.playBlocked) &&
-                        (!Prefs.waveHideLiked || !Likes.isLiked(it.urn))
-                }
+                val playable = personalizeWave(batch)
                 if (playable.size < batch.size) {
                     Logs.add("wave", "hidden blocked: ${batch.size - playable.size} of ${batch.size}")
                 }
-                tracks = playable.distinctBy { it.urn }
+                val personal = runCatching {
+                    PersonalDiscovery.discover(
+                        limit = 8,
+                        excludeUrns = playable.map { it.urn }.toSet(),
+                        hideLibraryTracks = Prefs.waveHideLiked,
+                    )
+                }.getOrDefault(emptyList())
+                tracks = TasteProfile.rerank((playable + personal).distinctBy { it.urn }, maxPerArtist = 2)
                 WaveFeedback.own(tracks)
                 cursor = next
                 FeedCache.save("wave", tracks)
@@ -111,10 +140,16 @@ object WaveState {
         App.scope.launch(Dispatchers.Main) {
             try {
                 val (batch, next) = Api.waveTracks(null)
-                val fresh = batch.distinctBy { it.urn }.filter {
-                    (!it.unavailable || Prefs.playBlocked) &&
-                        (!Prefs.waveHideLiked || !Likes.isLiked(it.urn))
-                }
+                val baseFresh = personalizeWave(batch)
+                val personal = runCatching {
+                    PersonalDiscovery.discover(
+                        limit = 8,
+                        excludeUrns = baseFresh.map { it.urn }.toSet(),
+                        hideLibraryTracks = Prefs.waveHideLiked,
+                        forceRefresh = true,
+                    )
+                }.getOrDefault(emptyList())
+                val fresh = TasteProfile.rerank((baseFresh + personal).distinctBy { it.urn }, maxPerArtist = 2)
                 if (fresh.isEmpty()) return@launch
                 WaveFeedback.own(fresh)
                 tracks = fresh
@@ -175,12 +210,15 @@ object Tiles {
                 var attempts = 0
                 while (gathered.size < 18 && attempts < 4) {
                     attempts++
-                    val pool = GENRES.filter { it !in exhausted }.ifEmpty {
+                    val userGenres = TasteProfile.topGenres(6)
+                    val preferredPool = (userGenres + GENRES).distinct()
+                    val pool = preferredPool.filter { it !in exhausted }.ifEmpty {
                         exhausted.clear()
                         genrePage.clear()
-                        GENRES
+                        preferredPool
                     }
-                    val picked = pool.shuffled().take(3)
+                    val userFirst = pool.filter { it in userGenres }.shuffled().take(2)
+                    val picked = (userFirst + pool.shuffled()).distinct().take(3)
                     val fetched = coroutineScope {
                         picked.map { g ->
                             async { g to runSuspendCatching { Api.searchTracks(g, genrePage[g] ?: 0, 20) }.getOrNull() }

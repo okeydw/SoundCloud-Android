@@ -25,7 +25,7 @@ import java.io.File
 data class Shelf(val id: String, val tracks: List<Track>)
 
 object Recommendations {
-    val ORDER = listOf("for_you", "top_artists", "fresh_drops", "same_vibe", "adjacent", "deep_cuts", "discover")
+    val ORDER = listOf(PersonalDiscovery.SHELF_ID, "for_you", "top_artists", "fresh_drops", "same_vibe", "adjacent", "deep_cuts", "discover")
     const val FALLBACK = "tiles"
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
@@ -49,20 +49,45 @@ object Recommendations {
 
     fun reset() {
         shelves = emptyList()
+        PersonalDiscovery.reset()
         runCatching { file?.delete() }
     }
 
-    fun refresh() {
+    fun refresh(forceDiscovery: Boolean = false) {
         if (loading || Prefs.offline) return
         loading = true
         App.scope.launch {
             try {
-                val loaded = runCatching { load(Prefs.waveFresh) }.getOrElse {
-                    if (it is kotlinx.coroutines.CancellationException) throw it
-                    Logs.add("recs", "unavailable: ${it.javaClass.simpleName} ${it.message?.take(80) ?: ""}")
-                    null
+                TasteProfile.bootstrapFromLibrary(force = forceDiscovery)
+                val (loaded, personal) = coroutineScope {
+                    val serverDeferred = async {
+                        runCatching { load(Prefs.waveFresh) }.getOrElse {
+                            if (it is kotlinx.coroutines.CancellationException) throw it
+                            Logs.add("recs", "unavailable: ${it.javaClass.simpleName} ${it.message?.take(80) ?: ""}")
+                            null
+                        }
+                    }
+                    val personalDeferred = async {
+                        runCatching {
+                            PersonalDiscovery.discover(
+                                limit = 24,
+                                hideLibraryTracks = true,
+                                forceRefresh = forceDiscovery,
+                            )
+                        }.getOrElse {
+                            if (it is kotlinx.coroutines.CancellationException) throw it
+                            emptyList()
+                        }
+                    }
+                    serverDeferred.await() to personalDeferred.await()
                 }
-                val next = loaded?.takeIf { it.isNotEmpty() } ?: fallback()
+                val combined = buildList {
+                    if (personal.isNotEmpty()) add(Shelf(PersonalDiscovery.SHELF_ID, personal))
+                    loaded.orEmpty().forEach { shelf ->
+                        add(Shelf(shelf.id, TasteProfile.rerank(shelf.tracks)))
+                    }
+                }
+                val next = combined.takeIf { it.isNotEmpty() } ?: fallback()
                 if (next.isNotEmpty()) {
                     loadedAt = System.currentTimeMillis()
                     withContext(Dispatchers.Main) { shelves = next }
@@ -75,7 +100,9 @@ object Recommendations {
     }
 
     private fun fallback(): List<Shelf> {
-        val tiles = Tiles.items.filter(Playback::playable)
+        val personal = PersonalDiscovery.cached().filter { Playback.playable(it) && !it.hidden }
+        if (personal.isNotEmpty()) return listOf(Shelf(PersonalDiscovery.SHELF_ID, personal.take(24)))
+        val tiles = TasteProfile.rerank(Tiles.items.filter(Playback::playable))
         return if (tiles.isEmpty()) emptyList() else listOf(Shelf(FALLBACK, tiles.take(20)))
     }
 

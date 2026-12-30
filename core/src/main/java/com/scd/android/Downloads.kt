@@ -774,6 +774,7 @@ object Downloads {
             if (YouTubeImport.isYouTube(track.urn)) YoutubeCaptions.afterDownload(track.urn.removePrefix(YouTubeImport.PREFIX))
             TrackVisuals.afterAudio(track)
             WaveCache.prefetch(track.urn, track.waveform_url)
+            TasteProfile.recordDownload(track)
             finishedListeners.remove(track.urn)?.let { cb -> runCatching { cb(target) } }
             true
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -908,6 +909,7 @@ object Downloads {
             if (YouTubeImport.isYouTube(track.urn)) YoutubeCaptions.afterDownload(track.urn.removePrefix(YouTubeImport.PREFIX))
             TrackVisuals.afterAudio(track)
             WaveCache.prefetch(track.urn, track.waveform_url)
+            TasteProfile.recordDownload(track)
             true
         } catch (e: kotlinx.coroutines.CancellationException) {
             tmp.delete()

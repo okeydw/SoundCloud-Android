@@ -15,6 +15,8 @@
     <string name="wave_loading">Настраиваемся…</string>
     <string name="river_adapts">подстраивается под тебя</string>
     <string name="see_all">Все</string>
+    <string name="cluster_based_on_library">По лайкам и загрузкам</string>
+    <string name="cluster_based_on_library_desc">Персональный подбор на основе твоих лайков и скачанных треков.</string>
     <string name="cluster_for_you">Для тебя</string>
     <string name="cluster_for_you_desc">Главный матч по вкусу – то, что точно зайдёт.</string>
     <string name="cluster_top_artists">От любимых</string>

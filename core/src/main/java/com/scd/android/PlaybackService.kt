@@ -492,11 +492,20 @@ class PlaybackService : MediaLibraryService() {
         if (!isScUrn(prev)) return
         when (reason) {
             Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
-            Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT -> Events.fullPlay(prev)
+            Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT -> {
+                Events.fullPlay(prev)
+                TasteProfile.recordFullPlayByUrn(prev)
+            }
             Player.MEDIA_ITEM_TRANSITION_REASON_SEEK -> {
                 if (dur <= 0L) return
                 val pct = pos.toDouble() / dur
-                if (pct >= 0.9) Events.fullPlay(prev) else Events.skip(prev, pct)
+                if (pct >= 0.9) {
+                    Events.fullPlay(prev)
+                    TasteProfile.recordFullPlayByUrn(prev)
+                } else {
+                    Events.skip(prev, pct)
+                    TasteProfile.recordSkipByUrn(prev, pct)
+                }
             }
         }
     }

@@ -56,6 +56,8 @@ class App : Application(), ImageLoaderFactory {
             NetMonitor.isOnline(this) && (!Prefs.prefetchWifiOnly || !NetMonitor.isMetered(this))
         }
         Recommendations.init(this)
+        TasteProfile.init(this)
+        SyncManager.init(this)
         DownloadFailures.init(this)
         LikesAutoCache.init(this)
         PlaylistPrefetch.init(this)

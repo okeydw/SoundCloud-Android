@@ -67,22 +67,35 @@ class RadioEngine(private val tag: String) {
 
     private suspend fun loadPersonalSeeds() {
         val found = LinkedHashSet<String>()
-        runSuspendCatching { Api.likedTracks(0, 50) }.getOrNull()?.collection?.forEach { found += it.urn }
+        TasteProfile.bootstrapFromLibrary()
+        val downloaded = Downloads.tracks().filter { isScUrn(it.urn) && !it.hidden }
+        val liked = Library.soundprint.ifEmpty {
+            runSuspendCatching { Api.likedTracks(0, 50) }.getOrNull()?.collection.orEmpty()
+        }
+        // Prioritize diversified seeds from likes, superlikes, and downloaded tracks
+        TasteProfile.selectSeeds(liked, downloaded, limit = 20).forEach { found += it.urn }
+        liked.forEach { if (Likes.isSuperliked(it.urn)) found += it.urn }
+        downloaded.take(30).forEach { found += it.urn }
+        liked.take(40).forEach { found += it.urn }
         runSuspendCatching { Api.history(0, 40) }.getOrNull()?.collection?.forEach { found += it.scTrackId }
         found += Likes.urns
         if (found.isEmpty()) {
-            val genre = GENRES.shuffled().first()
+            val genre = TasteProfile.topGenres(4).shuffled().firstOrNull() ?: GENRES.shuffled().first()
             runSuspendCatching { Api.searchTracks(genre, 0, 20) }.getOrNull()?.collection?.forEach { found += it.urn }
         }
         val count = synchronized(lock) {
             found.filter { it.startsWith("soundcloud:tracks:") }.forEach { if (it !in seeds) seeds += it }
             seeds.size
         }
-        Logs.add(tag, "$count seeds from likes/history")
+        Logs.add(tag, "$count seeds from likes/downloads/history")
     }
 
     private fun usable(t: Track) =
-        t.urn !in seen && (!t.unavailable || Prefs.playBlocked) && !t.hidden
+        t.urn !in seen &&
+            (!t.unavailable || Prefs.playBlocked) &&
+            !t.hidden &&
+            !TasteProfile.isRecentlySkipped(t.urn) &&
+            (!Prefs.waveHideLiked || !Likes.isLiked(t.urn))
 
     suspend fun batch(limit: Int = 20): List<Track> {
         if (synchronized(lock) { seeds.isEmpty() } && seedHint == null) loadPersonalSeeds()
@@ -112,7 +125,13 @@ class RadioEngine(private val tag: String) {
                     }
                 }.awaitAll().flatten()
             }
-            val fresh = pool.filter(::usable).distinctBy { it.urn }.shuffled().take(limit)
+            val candidates = pool.filter(::usable).distinctBy { it.urn }
+            val fresh = TasteProfile.rerank(
+                tracks = candidates,
+                discoveryLevel = Prefs.waveDiscovery,
+                timeAware = Prefs.waveTimeAware,
+                maxPerArtist = 2,
+            ).take(limit)
             if (fresh.isNotEmpty()) {
                 fresh.forEach { seen += it.urn }
                 synchronized(lock) {

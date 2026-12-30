@@ -35,7 +35,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -76,6 +79,7 @@ fun greetingText(): String {
 }
 
 fun shelfTitles(id: String): Pair<Int, Int> = when (id) {
+    PersonalDiscovery.SHELF_ID -> R.string.cluster_based_on_library to R.string.cluster_based_on_library_desc
     "top_artists" -> R.string.cluster_top_artists to R.string.cluster_top_artists_desc
     "fresh_drops" -> R.string.cluster_fresh_drops to R.string.cluster_fresh_drops_desc
     "same_vibe" -> R.string.cluster_same_vibe to R.string.cluster_same_vibe_desc
@@ -490,6 +494,69 @@ private fun EstuaryDeck(onOpenWave: () -> Unit) {
                             WaveState.refresh(controller)
                         },
                     )
+                }
+                Box(Modifier.fillMaxWidth().height(0.75.dp).background(p.border))
+                Column(Modifier.fillMaxWidth()) {
+                    val disc = Prefs.waveDiscovery
+                    val discLabel = stringResource(
+                        when {
+                            disc < 0.33f -> R.string.wave_discovery_familiar
+                            disc > 0.66f -> R.string.wave_discovery_explore
+                            else -> R.string.wave_discovery_balanced
+                        },
+                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.wave_discovery),
+                            style = GlassType.rowTitle.copy(fontSize = 14.sp),
+                            color = p.text,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(discLabel, style = GlassType.small.copy(fontSize = 12.sp), color = p.accent)
+                    }
+                    Slider(
+                        value = disc,
+                        onValueChange = { Prefs.changeWaveDiscovery(it) },
+                        onValueChangeFinished = {
+                            WaveState.refresh(controller)
+                            Recommendations.refresh(forceDiscovery = true)
+                        },
+                        valueRange = 0f..1f,
+                    )
+                }
+                Box(Modifier.fillMaxWidth().height(0.75.dp).background(p.border))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(stringResource(R.string.wave_time_aware), style = GlassType.rowTitle.copy(fontSize = 14.sp), color = p.text)
+                        Text(
+                            stringResource(R.string.wave_time_aware_sub),
+                            style = GlassType.small.copy(fontSize = 11.5.sp),
+                            color = p.text2,
+                            maxLines = 2,
+                        )
+                    }
+                    AppSwitch(
+                        checked = Prefs.waveTimeAware,
+                        onCheckedChange = {
+                            Prefs.changeWaveTimeAware(it)
+                            WaveState.refresh(controller)
+                            Recommendations.refresh()
+                        },
+                    )
+                }
+                Box(Modifier.fillMaxWidth().height(0.75.dp).background(p.border))
+                val ctx = LocalContext.current
+                TextButton(
+                    onClick = {
+                        TasteProfile.reset()
+                        TasteProfile.bootstrapFromLibrary(force = true)
+                        WaveState.refresh(controller)
+                        Recommendations.refresh(forceDiscovery = true)
+                        android.widget.Toast.makeText(ctx, ctx.getString(R.string.taste_profile_reset_done), android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.taste_profile_reset), color = p.text2, style = GlassType.small)
                 }
             }
         }

@@ -322,11 +322,13 @@ object Health {
                     Prefs.setOfflineAuto(false)
                     Logs.add("net", "relay $node reachable → online")
                     toast(context, R.string.offline_auto_off)
-                    App.scope.launch { runCatching { Likes.refreshSuperlikes() } }
-                    PlaylistPrefetch.run(context)
+                    SyncManager.onNetworkRestored(context)
                 }
             }
-            if (node != null && !Prefs.offline) Likes.sync()
+            if (node != null && !Prefs.offline) {
+                Likes.sync()
+                if (SyncManager.pendingOutboxCount > 0) App.scope.launch { SyncManager.flushOutbox() }
+            }
             val delayMs = when {
                 !net && down -> 30_000L
                 node == null -> 4_000L

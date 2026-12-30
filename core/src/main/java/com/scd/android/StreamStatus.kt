@@ -33,6 +33,8 @@ object AccountData {
         Search.clear()
         Library.reset()
         Recommendations.reset()
+        TasteProfile.reset()
+        SyncManager.reset()
         LocalPlaylists.reset()
         Startup.reset()
         FeedCache.clear()

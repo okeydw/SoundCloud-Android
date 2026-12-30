@@ -71,6 +71,11 @@ object Dislikes {
         }
     }
 
+    suspend fun refresh() {
+        seeded = false
+        seed()
+    }
+
     fun reset() {
         urns = emptySet()
         seeded = false
@@ -83,7 +88,19 @@ object Dislikes {
     fun clear(urn: String) {
         if (urn in urns) {
             urns = urns - urn
-            App.scope.launch { runCatching { Api.undislike(urn) } }
+            if (Prefs.offline || Api.sessionId == null) {
+                SyncManager.enqueueUndislike(urn)
+            } else {
+                App.scope.launch {
+                    runCatching { Api.undislike(urn) }.onFailure { err ->
+                        if (err is kotlinx.coroutines.CancellationException) throw err
+                        val code = (err as? ApiHttpException)?.code
+                        if (code == null || code == 408 || code == 429 || code >= 500) {
+                            SyncManager.enqueueUndislike(urn)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -95,14 +112,25 @@ object Dislikes {
             keep(track)
             WaveFeedback.negative(track.urn)
             Events.dislike(track.urn)
+            TasteProfile.recordDislike(track)
         }
         if (now && Likes.isLiked(track.urn)) Likes.clear(track.urn)
+        if (Prefs.offline || Api.sessionId == null) {
+            if (now) SyncManager.enqueueDislike(track) else SyncManager.enqueueUndislike(track.urn)
+            return@withContext now
+        }
         try {
             if (now) Api.dislike(track) else Api.undislike(track.urn)
             now
         } catch (e: Exception) {
-            urns = if (now) urns - track.urn else urns + track.urn
-            !now
+            val code = (e as? ApiHttpException)?.code
+            if (code == null || code == 408 || code == 429 || code >= 500) {
+                if (now) SyncManager.enqueueDislike(track) else SyncManager.enqueueUndislike(track.urn)
+                now
+            } else {
+                urns = if (now) urns - track.urn else urns + track.urn
+                !now
+            }
         }
     }
 

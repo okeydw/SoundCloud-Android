@@ -16,10 +16,12 @@ object WaveFeedback {
     fun isOwned(urn: String?) = urn != null && urn in owned
 
     fun negative(urn: String?) {
+        if (urn != null) TasteProfile.recordSkipByUrn(urn, 0.0)
         if (isOwned(urn)) negatives.incrementAndGet()
     }
 
     fun positive(urn: String?) {
+        if (urn != null) TasteProfile.recordFullPlayByUrn(urn)
         if (!isOwned(urn)) return
         positives.incrementAndGet()
         LocalRadio.addSeed(urn!!)

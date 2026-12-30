@@ -1407,4 +1407,18 @@
     <string name="star_partner_applied">Partner bonus applied</string>
     <string name="star_partner_invalid">Invalid partner code</string>
     <string name="star_partner_link_staged">Partner code %1$s saved until sign-in</string>
+    <string name="wave_discovery">Discovery balance</string>
+    <string name="wave_discovery_familiar">Familiar</string>
+    <string name="wave_discovery_balanced">Balanced</string>
+    <string name="wave_discovery_explore">More discoveries</string>
+    <string name="wave_time_aware">Adapt to time of day</string>
+    <string name="wave_time_aware_sub">Match track energy to morning, day, evening, and night</string>
+    <string name="taste_profile_reset">Reset taste profile</string>
+    <string name="taste_profile_reset_done">Local taste profile reset</string>
+    <string name="account_sync_now">Sync now</string>
+    <string name="account_sync_syncing">Syncing…</string>
+    <string name="account_sync_pending_local">Local queue: %1$d pending changes</string>
+    <string name="account_sync_last">Last synced: %1$s</string>
+    <string name="sync_artists_follows">Sync favorite artists with SoundCloud</string>
+    <string name="sync_artists_follows_sub">Follow or unfollow artists on SoundCloud when toggling favorites</string>
 </resources>

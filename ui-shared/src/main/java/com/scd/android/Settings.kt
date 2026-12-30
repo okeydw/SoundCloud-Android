@@ -1263,7 +1263,7 @@ internal fun AccountSyncHelp(open: () -> Unit) {
             }
         }
     }
-    val hasIssues = status != null && (status!!.delayedCount > 0 || status!!.deadCount > 0 || status!!.needsRelogin)
+    val hasIssues = (status != null && (status!!.delayedCount > 0 || status!!.deadCount > 0 || status!!.needsRelogin)) || SyncManager.totalPendingCount > 0
     val tint = if (hasIssues) Color(0xFFFF6B6B) else Color(0xFF34D399)
     val chevRot by animateFloatAsState(if (expanded) 180f else 0f, tween(200), label = "syncChev")
     val shape = RoundedCornerShape(14.dp)
@@ -1308,6 +1308,10 @@ internal fun AccountSyncHelp(open: () -> Unit) {
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
             ) {
                 val st = status
+                val ctx = LocalContext.current
+                val pendingLocal = SyncManager.totalPendingCount
+                val lastSync = SyncManager.lastSyncAt
+                val isSyncing = SyncManager.syncing
                 val detail = when {
                     st == null -> stringResource(R.string.account_sync_hint)
                     st.delayedCount > 0 -> stringResource(R.string.account_sync_delayed, st.delayedCount)
@@ -1315,11 +1319,42 @@ internal fun AccountSyncHelp(open: () -> Unit) {
                     else -> stringResource(R.string.account_sync_all_clear)
                 }
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (pendingLocal > 0) {
+                    Text(
+                        stringResource(R.string.account_sync_pending_local, pendingLocal),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = tint,
+                    )
+                }
+                if (lastSync > 0L) {
+                    val formatted = remember(lastSync) {
+                        java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(lastSync))
+                    }
+                    Text(
+                        stringResource(R.string.account_sync_last, formatted),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 st?.retryMinutes?.let { minutes ->
                     Text(stringResource(R.string.account_sync_retry, minutes), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = tint)
                 }
+                SettingSwitch(
+                    stringResource(R.string.sync_artists_follows),
+                    stringResource(R.string.sync_artists_follows_sub),
+                    Prefs.syncLikedArtistsToFollows,
+                ) { Prefs.changeSyncLikedArtistsToFollows(it) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    AppSecondaryButton(text = stringResource(R.string.wave_refresh), icon = R.drawable.ic_refresh, modifier = Modifier.weight(1f)) { refreshTick++ }
+                    AppSecondaryButton(
+                        text = stringResource(if (isSyncing) R.string.account_sync_syncing else R.string.account_sync_now),
+                        icon = R.drawable.ic_refresh,
+                        enabled = !isSyncing && !offline,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        refreshTick++
+                        SyncManager.forceSyncNow(ctx)
+                    }
                     AppSecondaryButton(text = stringResource(R.string.account_sync_details), icon = R.drawable.ic_share, modifier = Modifier.weight(1f), onClick = open)
                 }
             }

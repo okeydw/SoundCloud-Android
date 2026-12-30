@@ -104,18 +104,42 @@ object BlockedArtists {
     suspend fun block(entry: BlockedArtist): Boolean = withContext(NonCancellable) {
         val before = entries
         save(before.filterNot { it.kind == entry.kind && it.id == entry.id } + entry)
-        val ok = runSuspendCatching { Api.blockArtist(entry) }.isSuccess
-        if (!ok) save(before)
-        if (ok) Logs.add("block", "${entry.kind} ${entry.name.take(30)}")
-        ok
+        if (Prefs.offline || Api.sessionId == null) {
+            SyncManager.enqueueBlockArtist(entry)
+            return@withContext true
+        }
+        val res = runSuspendCatching { Api.blockArtist(entry) }
+        val err = res.exceptionOrNull()
+        if (err == null) {
+            Logs.add("block", "${entry.kind} ${entry.name.take(30)}")
+            return@withContext true
+        }
+        val code = (err as? ApiHttpException)?.code
+        if (code == null || code == 408 || code == 429 || code >= 500) {
+            SyncManager.enqueueBlockArtist(entry)
+            return@withContext true
+        }
+        save(before)
+        false
     }
 
     suspend fun unblock(kind: String, id: String): Boolean = withContext(NonCancellable) {
         val before = entries
         save(before.filterNot { it.kind == kind && it.id == id })
-        val ok = runSuspendCatching { Api.unblockArtist(kind, id) }.isSuccess
-        if (!ok) save(before)
-        ok
+        if (Prefs.offline || Api.sessionId == null) {
+            SyncManager.enqueueUnblockArtist(kind, id)
+            return@withContext true
+        }
+        val res = runSuspendCatching { Api.unblockArtist(kind, id) }
+        val err = res.exceptionOrNull()
+        if (err == null) return@withContext true
+        val code = (err as? ApiHttpException)?.code
+        if (code == null || code == 408 || code == 429 || code >= 500) {
+            SyncManager.enqueueUnblockArtist(kind, id)
+            return@withContext true
+        }
+        save(before)
+        false
     }
 }
 
@@ -145,14 +169,32 @@ object Follows {
         }
     }
 
+    fun syncFromLikedArtist(urn: String, follow: Boolean) {
+        val me = Prefs.userUrn ?: return
+        if (scIdOf(me) == scIdOf(urn)) return
+        state[urn] = follow
+        if (follow) SyncManager.enqueueFollow(urn) else SyncManager.enqueueUnfollow(urn)
+    }
+
     suspend fun toggle(urn: String): Boolean = withContext(NonCancellable) {
         val next = state[urn] != true
         state[urn] = next
+        if (Prefs.offline || Api.sessionId == null) {
+            if (next) SyncManager.enqueueFollow(urn) else SyncManager.enqueueUnfollow(urn)
+            return@withContext true
+        }
         busy[urn] = true
-        val ok = runSuspendCatching { if (next) Api.follow(urn) else Api.unfollow(urn) }.isSuccess
-        if (!ok) state[urn] = !next
+        val res = runSuspendCatching { if (next) Api.follow(urn) else Api.unfollow(urn) }
         busy.remove(urn)
-        ok
+        val err = res.exceptionOrNull()
+        if (err == null) return@withContext true
+        val code = (err as? ApiHttpException)?.code
+        if (code == null || code == 408 || code == 429 || code >= 500) {
+            if (next) SyncManager.enqueueFollow(urn) else SyncManager.enqueueUnfollow(urn)
+            return@withContext true
+        }
+        state[urn] = !next
+        false
     }
 }
 

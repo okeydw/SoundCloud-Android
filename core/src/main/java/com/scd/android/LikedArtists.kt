@@ -32,7 +32,8 @@ object LikedArtists {
     }
 
     fun toggle(artist: Artist) {
-        artists = if (isLiked(artist.urn)) {
+        val adding = !isLiked(artist.urn)
+        artists = if (!adding) {
             artists.filterNot { it.urn == artist.urn }
         } else {
             artists + Artist(urn = artist.urn, username = artist.username, avatar_url = artist.avatar_url)
@@ -40,6 +41,10 @@ object LikedArtists {
         runCatching {
             sp.edit().putString(KEY, json.encodeToString(ListSerializer(Artist.serializer()), artists)).apply()
         }
+        if (Prefs.syncLikedArtistsToFollows && isScUrn(artist.urn)) {
+            Follows.syncFromLikedArtist(artist.urn, adding)
+        }
+        TasteProfile.bootstrapFromLibrary(force = true)
         PlaylistEvents.bump()
     }
 }

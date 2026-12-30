@@ -17,6 +17,10 @@ object Library {
     private data class LikedSnapshot(val session: String, val tracks: List<Track>, val savedAt: kotlin.time.TimeMark)
     @kotlin.concurrent.Volatile private var likedSnapshot: LikedSnapshot? = null
 
+    internal fun invalidateLikesSnapshot() {
+        likedSnapshot = null
+    }
+
     internal fun recentLikes(): List<Track>? = likedSnapshot?.takeIf {
         it.session == Api.sessionId && it.savedAt.elapsedNow().inWholeSeconds < 15
     }?.let { Likes.visible(it.tracks) }
@@ -129,6 +133,7 @@ object Library {
         likedSnapshot = LikedSnapshot(session, result, TimeSource.Monotonic.markNow())
         val visible = Likes.visible(result)
         soundprint = visible.take(300)
+        TasteProfile.bootstrapFromLibrary()
         visible
     }
 

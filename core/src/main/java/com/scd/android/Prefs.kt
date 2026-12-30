@@ -62,6 +62,12 @@ object Prefs {
         private set
     var waveHideLiked by mutableStateOf(false)
         private set
+    var waveDiscovery by mutableStateOf(0.5f)
+        private set
+    var waveTimeAware by mutableStateOf(true)
+        private set
+    var syncLikedArtistsToFollows by mutableStateOf(true)
+        private set
     var soundprintExpanded by mutableStateOf(true)
         private set
     var language by mutableStateOf("system")
@@ -310,6 +316,9 @@ object Prefs {
         autoBatterySaver = sp.getBoolean("auto_battery_saver", false)
         BatterySaver.refreshFast(manual = batterySaver, auto = autoBatterySaver)
         waveHideLiked = sp.getBoolean("wave_hide_liked", false)
+        waveDiscovery = sp.getFloat("wave_discovery", 0.5f).coerceIn(0f, 1f)
+        waveTimeAware = sp.getBoolean("wave_time_aware", true)
+        syncLikedArtistsToFollows = sp.getBoolean("sync_liked_artists_follows", true)
         soundprintExpanded = sp.getBoolean("soundprint_expanded", true)
         language = sp.getString("language", "system") ?: "system"
         hideTitleArtists = sp.getBoolean("hide_title_artists", true)
@@ -1320,6 +1329,22 @@ object Prefs {
     fun changeWaveHideLiked(value: Boolean) {
         waveHideLiked = value
         sp.edit().putBoolean("wave_hide_liked", value).apply()
+    }
+
+    fun changeWaveDiscovery(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        waveDiscovery = clamped
+        sp.edit().putFloat("wave_discovery", clamped).apply()
+    }
+
+    fun changeWaveTimeAware(value: Boolean) {
+        waveTimeAware = value
+        sp.edit().putBoolean("wave_time_aware", value).apply()
+    }
+
+    fun changeSyncLikedArtistsToFollows(value: Boolean) {
+        syncLikedArtistsToFollows = value
+        sp.edit().putBoolean("sync_liked_artists_follows", value).apply()
     }
 
     fun changeSoundprintExpanded(value: Boolean) {

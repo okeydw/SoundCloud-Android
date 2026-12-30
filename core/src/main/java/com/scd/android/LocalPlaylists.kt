@@ -119,6 +119,8 @@ object LocalPlaylists {
 
     val visible: List<LocalPlaylist> get() = all.filter { !it.deleted }
 
+    fun pendingCount(): Int = all.count { it.syncing }
+
     fun init(context: Context) {
         file = File(File(context.filesDir, "playlists").apply { mkdirs() }, "own.json")
         all = runCatching {
@@ -230,6 +232,7 @@ object LocalPlaylists {
             )
         }
         Events.playlistAdd(track.urn)
+        TasteProfile.recordPlaylistAdd(track)
         scheduleSync()
         return true
     }

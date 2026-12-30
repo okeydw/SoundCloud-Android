@@ -156,6 +156,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Updater.resumeIfReady(this)
+        SyncManager.onForeground(this)
         val now = android.os.SystemClock.elapsedRealtime()
         if (siblingAt != 0L && now - siblingAt < 60_000L) return
         siblingAt = now

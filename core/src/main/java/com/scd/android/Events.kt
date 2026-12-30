@@ -4,10 +4,20 @@ import kotlinx.coroutines.launch
 
 object Events {
     fun record(type: String, trackUrn: String?, positionPct: Double? = null) {
-        if (trackUrn.isNullOrEmpty() || Prefs.offline) return
+        if (trackUrn.isNullOrEmpty()) return
         val user = Prefs.userUrn ?: return
+        if (Prefs.offline || Api.sessionId == null) {
+            SyncManager.enqueueEvent(user, trackUrn, type, positionPct)
+            return
+        }
         App.scope.launch {
-            runCatching { Api.sendEvent(user, trackUrn, type, positionPct) }
+            runCatching { Api.sendEvent(user, trackUrn, type, positionPct) }.onFailure { err ->
+                if (err is kotlinx.coroutines.CancellationException) throw err
+                val code = (err as? ApiHttpException)?.code
+                if (code == null || code == 408 || code == 429 || code >= 500) {
+                    SyncManager.enqueueEvent(user, trackUrn, type, positionPct)
+                }
+            }
         }
     }
 

@@ -1406,4 +1406,18 @@
     <string name="star_partner_applied">Бонус партнёра применён</string>
     <string name="star_partner_invalid">Неверный код партнёра</string>
     <string name="star_partner_link_staged">Код %1$s сохранён до входа</string>
+    <string name="wave_discovery">Баланс открытий</string>
+    <string name="wave_discovery_familiar">Знакомое</string>
+    <string name="wave_discovery_balanced">Баланс</string>
+    <string name="wave_discovery_explore">Больше нового</string>
+    <string name="wave_time_aware">Учитывать время суток</string>
+    <string name="wave_time_aware_sub">Подстраивать энергетику треков под утро, день, вечер и ночь</string>
+    <string name="taste_profile_reset">Сбросить профиль вкусов</string>
+    <string name="taste_profile_reset_done">Локальный профиль вкусов сброшен</string>
+    <string name="account_sync_now">Синхронизировать</string>
+    <string name="account_sync_syncing">Синхронизация…</string>
+    <string name="account_sync_pending_local">Локальная очередь: %1$d несинхр. действий</string>
+    <string name="account_sync_last">Последняя синхронизация: %1$s</string>
+    <string name="sync_artists_follows">Синхронизировать любимых артистов</string>
+    <string name="sync_artists_follows_sub">Подписываться и отписываться на SoundCloud при добавлении в избранное</string>
 </resources>

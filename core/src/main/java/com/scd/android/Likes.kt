@@ -59,6 +59,8 @@ object Likes {
     private var changes by mutableStateOf(emptyMap<String, Change>())
     private var version = 0
 
+    fun pendingCount(): Int = changes.values.count { !it.sent }
+
     private fun persist() {
         val prefs = sp ?: return
         val urnsSnap = urns
@@ -164,9 +166,13 @@ object Likes {
                 }
                 if (newlyLiked) {
                     WaveFeedback.positive(track.urn)
+                    TasteProfile.recordSuperlike(track)
                     LikesAutoCache.onLiked(track)
                     if (Dislikes.isDisliked(track.urn)) Dislikes.clear(track.urn)
+                } else if (active) {
+                    TasteProfile.recordSuperlike(track)
                 }
+                Library.invalidateLikesSnapshot()
                 active == enabled
             }
         }.also { sync() }
@@ -177,6 +183,7 @@ object Likes {
         if (liked) saveChronology(chronology.withNewLike(track.urn))
         changes = (changes - track.urn) + (track.urn to Change(track, liked))
         urns = if (liked) urns + track.urn else urns - track.urn
+        Library.invalidateLikesSnapshot()
         persist()
     }
 
@@ -193,6 +200,7 @@ object Likes {
         if (liked) {
             WaveFeedback.positive(track.urn)
             Events.like(track.urn)
+            TasteProfile.recordLike(track)
             LikesAutoCache.onLiked(track)
             if (Dislikes.isDisliked(track.urn)) Dislikes.clear(track.urn)
         }

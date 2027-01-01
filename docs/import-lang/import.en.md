@@ -1,6 +1,7 @@
 <p align="center">
 <a href="import.md"><img src="https://img.shields.io/badge/RU-777777?style=flat-square" alt="Русский"/></a>
 <a href="import.en.md"><img src="https://img.shields.io/badge/EN-0048FF?style=flat-square" alt="English"/></a>
+<a href="import.uk.md"><img src="https://img.shields.io/badge/UK-777777?style=flat-square" alt="Українська"/></a>
 <a href="import.be.md"><img src="https://img.shields.io/badge/BE-777777?style=flat-square" alt="Беларуская"/></a>
 <a href="import.zh.md"><img src="https://img.shields.io/badge/ZH-777777?style=flat-square" alt="中文"/></a>
 <a href="import.de.md"><img src="https://img.shields.io/badge/DE-777777?style=flat-square" alt="Deutsch"/></a>
@@ -76,3 +77,12 @@ If Google says the browser is not secure, use a VPN.
 There is also automatic sign-in, you can give it a try.
 
 To switch accounts, tap **Forget account** and sign in again.
+
+## VK Music
+
+1. Open **Settings -> Import -> VK Music**.
+2. Tap **Sign in with VK** (opens your browser) or try the built-in automatic sign-in.
+3. After signing in, copy the full URL of the page you are redirected to, return to the app, and tap **Paste link** (or paste the token manually into the field).
+4. Once verified, your account card appears. Tap **Import likes** (toggle downloading if needed).
+
+Your token stays on the device. To switch accounts, tap **Forget account**.

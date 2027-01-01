@@ -653,6 +653,26 @@ fun SettingsScreen(
                     Spacer(Modifier.height(12.dp))
                     LauncherIconGallery()
                 }
+
+                SettingsPanel {
+                    AppSectionTitle(stringResource(R.string.oled_section))
+                    Spacer(Modifier.height(6.dp))
+                    SettingSwitch(
+                        stringResource(R.string.oled_pure_black),
+                        stringResource(R.string.oled_pure_black_hint),
+                        Prefs.oledPureBlack,
+                    ) { Prefs.changeOledPureBlack(it) }
+                    SettingSwitch(
+                        stringResource(R.string.oled_idle_dim),
+                        stringResource(R.string.oled_idle_dim_hint),
+                        Prefs.oledIdleDim,
+                    ) { Prefs.changeOledIdleDim(it) }
+                    SettingSwitch(
+                        stringResource(R.string.oled_pixel_shift),
+                        stringResource(R.string.oled_pixel_shift_hint),
+                        Prefs.oledPixelShift,
+                    ) { Prefs.changeOledPixelShift(it) }
+                }
             }
 
             Sec.PLAYBACK -> {
@@ -740,15 +760,26 @@ fun SettingsScreen(
                 }
                 var cacheBump by remember { mutableStateOf(0) }
                 var cacheBytes by remember { mutableStateOf(0L) }
-                LaunchedEffect(cacheBump) {
-                    cacheBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        CacheTools.sizeBytes(ctx)
+                var clipsBytes by remember { mutableStateOf(0L) }
+                var cachedClipsBytes by remember { mutableStateOf(0L) }
+                LaunchedEffect(cacheBump, downloadedSet) {
+                    val sizes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        Triple(
+                            CacheTools.sizeBytes(ctx),
+                            MediaCache.clipsSizeBytes(ctx),
+                            MediaCache.cachedClipsSizeBytes(ctx),
+                        )
                     }
+                    cacheBytes = sizes.first
+                    clipsBytes = sizes.second
+                    cachedClipsBytes = sizes.third
                 }
+                val cacheOnlyBytes = (cacheBytes - cachedClipsBytes).coerceAtLeast(0L)
                 val stat = remember { runCatching { android.os.StatFs(ctx.filesDir.path) }.getOrNull() }
                 val total = stat?.totalBytes ?: 0L
                 val free = stat?.availableBytes ?: 0L
-                val usedOther = (total - free - internalTracks - cacheBytes).coerceAtLeast(0L)
+                val usedOther = (total - free - internalTracks - clipsBytes - cacheOnlyBytes).coerceAtLeast(0L)
+                val clipsColor = Color(0xFF9C6BFF)
                 val cacheColor = MaterialTheme.colorScheme.tertiary
 
                 SettingsPanel {
@@ -756,18 +787,20 @@ fun SettingsScreen(
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                         Column(Modifier.weight(1f)) {
-                            Text(fmtBytes(usedTracks + cacheBytes), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                            Text(fmtBytes(usedTracks + clipsBytes + cacheOnlyBytes), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
                             Text(stringResource(R.string.tracks_count, tracks.size) + " · " + fmtBytes(usedTracks), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(fmtBytes(free) + " " + stringResource(R.string.storage_free).lowercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(12.dp))
-                    val barTotal = (internalTracks + cacheBytes + usedOther + free).toFloat().coerceAtLeast(1f)
+                    val barTotal = (internalTracks + clipsBytes + cacheOnlyBytes + usedOther + free).toFloat().coerceAtLeast(1f)
                     val minSlice = barTotal * 0.03f
                     val trackWeight = if (internalTracks > 0) maxOf(internalTracks.toFloat(), minSlice) else 0f
-                    val cacheWeight = if (cacheBytes > 0) maxOf(cacheBytes.toFloat(), minSlice) else 0f
+                    val clipsWeight = if (clipsBytes > 0) maxOf(clipsBytes.toFloat(), minSlice) else 0f
+                    val cacheWeight = if (cacheOnlyBytes > 0) maxOf(cacheOnlyBytes.toFloat(), minSlice) else 0f
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))) {
                         if (trackWeight > 0f) Box(Modifier.weight(trackWeight).height(11.dp).background(MaterialTheme.colorScheme.primary))
+                        if (clipsWeight > 0f) Box(Modifier.weight(clipsWeight).height(11.dp).background(clipsColor))
                         if (cacheWeight > 0f) Box(Modifier.weight(cacheWeight).height(11.dp).background(cacheColor))
                         if (usedOther > 0) Box(Modifier.weight(usedOther.toFloat()).height(11.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
                         if (free > 0) Box(Modifier.weight(free.toFloat()).height(11.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)))
@@ -776,19 +809,14 @@ fun SettingsScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
                             StorageLegend(MaterialTheme.colorScheme.primary, stringResource(R.string.storage_used_tracks), fmtBytes(internalTracks))
+                            StorageLegend(clipsColor, stringResource(R.string.storage_clips), fmtBytes(clipsBytes))
                             StorageLegend(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), stringResource(R.string.storage_other), fmtBytes(usedOther))
                         }
                         Column(Modifier.weight(1f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
-                            StorageLegend(cacheColor, stringResource(R.string.storage_cache), fmtBytes(cacheBytes))
+                            StorageLegend(cacheColor, stringResource(R.string.storage_cache), fmtBytes(cacheOnlyBytes))
                             StorageLegend(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f), stringResource(R.string.storage_free), fmtBytes(free))
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.storage_cache_hint),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
                 }
 
                 SettingsPanel {
@@ -989,7 +1017,7 @@ fun SettingsScreen(
                         AppDangerButton(
                             text = stringResource(R.string.storage_cache_clear),
                             icon = R.drawable.ic_trash,
-                            enabled = cacheBytes > 0,
+                            enabled = cacheOnlyBytes > 0,
                             modifier = Modifier.fillMaxWidth().settingsAnchor(stringResource(R.string.storage_cache_clear)),
                             onClick = {
                                 scope.launch {
@@ -1002,6 +1030,34 @@ fun SettingsScreen(
                                     ).show()
                                 }
                             },
+                        )
+                        var confirmClips by remember { mutableStateOf(false) }
+                        if (confirmClips) {
+                            AppDialog(onDismiss = { confirmClips = false }) {
+                                Column(Modifier.padding(20.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
+                                    Text(stringResource(R.string.settings_delete_clips_confirm), style = MaterialTheme.typography.bodyMedium)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp, Alignment.End)) {
+                                        AppSecondaryButton(text = stringResource(R.string.cancel)) { confirmClips = false }
+                                        AppDangerButton(text = stringResource(R.string.delete), solid = true) {
+                                            confirmClips = false
+                                            scope.launch {
+                                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                    MediaCache.clearClips(ctx)
+                                                }
+                                                cacheBump++
+                                                android.widget.Toast.makeText(ctx, R.string.settings_clips_deleted, android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        AppDangerButton(
+                            text = stringResource(R.string.settings_delete_clips),
+                            icon = R.drawable.ic_film,
+                            enabled = clipsBytes > 0L,
+                            modifier = Modifier.fillMaxWidth().settingsAnchor(stringResource(R.string.settings_delete_clips)),
+                            onClick = { confirmClips = true },
                         )
                         var confirmWipe by remember { mutableStateOf(false) }
                         if (confirmWipe) {
@@ -2298,6 +2354,9 @@ private fun androidSettingsFeatures(page: Int): List<SettingsFeature> = when (pa
         SettingsFeature(stringResource(R.string.theme)),
         SettingsFeature(stringResource(R.string.language)),
         SettingsFeature(stringResource(R.string.icon_title), "launcher icon значок"),
+        SettingsFeature(stringResource(R.string.oled_pure_black), "oled amoled black чёрный черный"),
+        SettingsFeature(stringResource(R.string.oled_idle_dim), "oled dim idle затемнение"),
+        SettingsFeature(stringResource(R.string.oled_pixel_shift), "oled burn shift выгорание сдвиг"),
         SettingsFeature(stringResource(R.string.lyrics_video_background), anchor = if (Prefs.videoArtwork) stringResource(R.string.lyrics_video_background) else stringResource(R.string.video_artwork)),
         SettingsFeature(stringResource(R.string.immersive_artwork), stringResource(R.string.immersive_artwork_hint) + " immersive иммерсивный иммерсив обложка"),
         SettingsFeature(stringResource(R.string.immersive_zoom), "immersive zoom иммерсив масштаб", anchor = if (Prefs.immersiveArtwork) stringResource(R.string.immersive_zoom) else stringResource(R.string.immersive_artwork)),

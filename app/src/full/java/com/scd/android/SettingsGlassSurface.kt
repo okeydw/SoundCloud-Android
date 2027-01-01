@@ -42,19 +42,22 @@ internal fun rememberFullFlavorUi(): FlavorUi = remember {
 private fun Modifier.fullSettingsGlass(shape: Shape, tinted: Boolean = false, frosted: Boolean = false): Modifier {
     val p = LocalGlass.current
     val fx = LocalFx.current
-    val source = LocalSettingsBackdrop.current
+    val source = LocalSettingsBackdrop.current ?: LocalBackdropHaze.current
     val base = clip(shape)
-    val surface = if (frosted && source != null && fx.blur) {
+    if (OledGuard.pureBlackActive(p.dark, Prefs.oledPureBlack)) {
+        return base.background(Color.Black).glass(shape, p, shadow = 0.dp, tint = Color.Unspecified, borderColor = p.border, blur = false)
+    }
+    val surface = if (source != null && fx.blur) {
         base.hazeEffect(source) {
             blurEnabled = true
-            blurRadius = (14f * fx.blurScale).dp
+            blurRadius = ((if (frosted) 18f else 14f) * fx.blurScale).dp
             backgroundColor = p.bg
             tints = listOf(HazeTint(p.bg.copy(alpha = if (p.dark) .24f else .16f)))
             noiseFactor = .025f
         }
     } else base.background(p.bg.copy(alpha = if (p.dark) .22f else .12f))
     return surface.glass(shape, p, shadow = 0.dp, tint = if (tinted) p.glow else Color.Unspecified,
-        borderColor = if (tinted) p.glowStrong else p.borderHi)
+        borderColor = if (tinted) p.glowStrong else p.borderHi, blur = false)
 }
 
 @Composable

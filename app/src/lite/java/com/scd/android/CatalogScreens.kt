@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -269,7 +270,8 @@ fun CatalogArtistScreen(id: String, onBack: () -> Unit, onPlay: (List<Track>, Tr
                             }
                         }
                     }
-                    val shownTracks = if (tracks.isEmpty() && sort == "popular") a.popular_tracks else tracks
+                    val popularClean = a.popular_tracks.filterNot { it.urn.startsWith("wanted:") }.distinctBy { it.urn }
+                    val shownTracks = if (tracks.isEmpty() && sort == "popular") popularClean else tracks
                     items(shownTracks, key = { "t:" + it.urn }) { t -> TrackRow(track = t, onClick = { Playback.play(controller, shownTracks, t, source = "catalog:$id", more = { pager.all() }) }) }
                     if (loading && shownTracks.isEmpty()) item { CenterSpinner() }
                     if (pager.hasMore || pager.error != null) {
@@ -280,7 +282,7 @@ fun CatalogArtistScreen(id: String, onBack: () -> Unit, onPlay: (List<Track>, Tr
                     }
                 }
                 CatalogTab.Albums -> albumItems(albums)
-                CatalogTab.Related -> items(a.related_artists, key = { "r:" + it.id }) { r ->
+                CatalogTab.Related -> itemsIndexed(a.related_artists, key = { idx, r -> "r:$idx:${r.id}" }) { _, r ->
                     PersonRow(r.name, r.country, r.avatar_url) { NavEvents.openCatalog(r.id) }
                 }
                 CatalogTab.About -> item {
@@ -296,9 +298,12 @@ fun CatalogArtistScreen(id: String, onBack: () -> Unit, onPlay: (List<Track>, Tr
 }
 
 private fun LazyListScope.albumItems(albums: List<ArtistAlbum>) {
-    items(albums, key = { "a:" + it.id }) { al ->
+    itemsIndexed(albums, key = { idx, al -> "a:$idx:${al.stableKey}" }) { _, al ->
         Row(
-            Modifier.fillMaxWidth().clickable { NavEvents.openAlbum(al.id) }.padding(vertical = 6.dp),
+            Modifier.fillMaxWidth().clickable {
+                al.resolvedAlbumId?.let(NavEvents::openAlbum)
+                    ?: al.resolvedPlaylistUrn?.let { NavEvents.openPlaylist(it, al.title) }
+            }.padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TrackArtwork(al.cover_url, 56.dp)
@@ -306,7 +311,7 @@ private fun LazyListScope.albumItems(albums: List<ArtistAlbum>) {
             Column(Modifier.weight(1f)) {
                 Text(al.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                 Text(
-                    listOfNotNull(stringResource(albumKindRes(al.type)), al.release_year?.toString()).joinToString(" · "),
+                    listOfNotNull(stringResource(albumKindRes(al.resolvedKind)), al.release_year?.toString()).joinToString(" · "),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -384,7 +389,7 @@ fun AlbumScreen(id: String, onBack: () -> Unit, onPlay: (List<Track>, Track) -> 
             val others = al.artists.filter { it.id != al.primary_artist?.id }
             if (others.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.catalog_cast)) }
-                items(others, key = { "c:" + it.id }) { c -> PersonRow(c.name, c.role, c.avatar_url) { NavEvents.openCatalog(c.id) } }
+                itemsIndexed(others, key = { idx, c -> "c:$idx:${c.id}" }) { _, c -> PersonRow(c.name, c.role, c.avatar_url) { NavEvents.openCatalog(c.id) } }
             }
             item { Spacer(Modifier.height(24.dp)) }
         }

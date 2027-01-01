@@ -147,12 +147,21 @@ fun FadingTrack(
     content: @Composable (MediaMetadata) -> Unit,
 ) {
     val from = currentTrackMetadata(state, current)
-    val to = state.target
-    val fraction = if (to == null) 0f else state.fraction
+    val forward by remember(state) { derivedStateOf { state.distance < 0f } }
+    val to = if (forward) state.window?.next else state.window?.previous
+    val showTarget by remember(state) {
+        derivedStateOf {
+            val target = if (state.distance < 0f) state.window?.next else state.window?.previous
+            target != null && state.fraction > 0f
+        }
+    }
     Box(modifier) {
-        Box(Modifier.fillMaxWidth().graphicsLayer { alpha = 1f - fraction }) { content(from) }
-        if (to != null && fraction > 0f) {
-            Box(Modifier.matchParentSize().graphicsLayer { alpha = fraction }) { content(to) }
+        Box(Modifier.fillMaxWidth().graphicsLayer {
+            val hasTarget = (if (state.distance < 0f) state.window?.next else state.window?.previous) != null
+            alpha = if (hasTarget) 1f - state.fraction else 1f
+        }) { content(from) }
+        if (to != null && showTarget) {
+            Box(Modifier.matchParentSize().graphicsLayer { alpha = state.fraction }) { content(to) }
         }
     }
 }
@@ -160,7 +169,7 @@ fun FadingTrack(
 private fun currentTrackMetadata(state: TrackSwipeFade, current: MediaMetadata?): MediaMetadata =
     state.window?.current ?: current ?: NowPlaying.metadata ?: MediaMetadata.EMPTY
 
-internal enum class CoverContent {
+enum class CoverContent {
     Loading, Frame, Artwork;
 
     val showPoster: Boolean get() = this != Frame
@@ -183,31 +192,32 @@ fun TrackCoverPager(
 ) {
     val queue = swipe.window ?: preview
     val current = CoverPage(queue.currentId ?: NowPlaying.urn.orEmpty(), currentTrackMetadata(swipe, queue.current))
-    val forward = swipe.distance <= 0f
+    val forward by remember(swipe) { derivedStateOf { swipe.distance <= 0f } }
+    val dragging by remember(swipe) { derivedStateOf { swipe.distance != 0f } }
     val neighborId = if (forward) queue.nextId else queue.previousId
     val neighborMetadata = if (forward) queue.next else queue.previous
-    val video = Prefs.videoArtwork && playVideo
-    val dragging = swipe.distance != 0f
+    val video = TrackClipControl.isEnabled(current.urn) && playVideo
     val neighbor = if (neighborId != null && neighborId != current.urn && neighborMetadata != null &&
-        (dragging || video && NowPlaying.isPlaying)) CoverPage(neighborId, neighborMetadata) else null
+        (dragging || (!fade && video && NowPlaying.isPlaying))) CoverPage(neighborId, neighborMetadata) else null
     val states = remember { mutableStateMapOf<String, CoverContent>() }
-    fun content(page: CoverPage) = if (video) states[page.urn] ?: CoverContent.Loading else CoverContent.Artwork
-    val fraction = if (neighbor == null) 0f else swipe.fraction
+    fun content(page: CoverPage, allowVideo: Boolean) = if (allowVideo) states[page.urn] ?: CoverContent.Loading else CoverContent.Artwork
     val pages = listOfNotNull(current, neighbor)
-    val direction = sign(swipe.distance)
     Box(modifier.clipToBounds()) {
         for (page in pages) key(page.urn) {
             val isNeighbor = page.urn == neighbor?.urn
-            val offset = when {
-                isNeighbor -> direction * (fraction - 1f)
-                page == current -> direction * fraction
-                else -> 0f
-            }
+            val allowVideo = video && page.urn.isNotBlank() && (!fade || (!isNeighbor && !dragging))
             Box(Modifier.matchParentSize().graphicsLayer {
+                val curFraction = if (neighbor == null) 0f else swipe.fraction
+                val curDirection = sign(swipe.distance)
+                val offset = when {
+                    isNeighbor -> curDirection * (curFraction - 1f)
+                    page == current -> curDirection * curFraction
+                    else -> 0f
+                }
                 alpha = when {
                     isNeighbor && !dragging -> 0f
-                    fade && isNeighbor -> fraction
-                    fade && page == current -> 1f - fraction
+                    fade && isNeighbor -> curFraction
+                    fade && page == current -> 1f - curFraction
                     else -> 1f
                 }
                 translationX = when {
@@ -233,14 +243,14 @@ fun TrackCoverPager(
                     if (uri == null || uri == page.metadata.artworkUri) page.metadata
                     else page.metadata.buildUpon().setArtworkUri(uri).build()
                 }
-                if (video && page.urn.isNotBlank()) {
+                if (allowVideo) {
                     val layer = Modifier.matchParentSize()
                     VideoArtwork(track, if (zoom == null) layer else layer.immersiveZoom(zoom), held = false) {
                         states[page.urn] = it
                     }
                     DisposableEffect(page.urn) { onDispose { states.remove(page.urn) } }
                 }
-                if (content(page).showPoster) Box(Modifier.matchParentSize()) {
+                if (content(page, allowVideo).showPoster) Box(Modifier.matchParentSize()) {
                     artwork(poster)
                 }
             }

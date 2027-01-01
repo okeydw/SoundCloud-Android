@@ -184,6 +184,7 @@ object Endpoints {
     private suspend fun volume(node: String): Volume = withContext(Dispatchers.IO) {
         val req = Request.Builder()
             .url("https://${hostOf(node)}/probe?bytes=$PROBE_BYTES")
+            .header(NetMonitor.PROBE_HEADER, "1")
             .cacheControl(CacheControl.FORCE_NETWORK)
             .build()
         var read = 0L
@@ -237,7 +238,7 @@ object Endpoints {
         var best: Long? = null
         repeat(3) {
             val ms = runSuspendCatching {
-                val req = Request.Builder().url("https://${hostOf(node)}/health").cacheControl(CacheControl.FORCE_NETWORK).build()
+                val req = Request.Builder().url("https://${hostOf(node)}/health").header(NetMonitor.PROBE_HEADER, "1").cacheControl(CacheControl.FORCE_NETWORK).build()
                 val started = System.nanoTime()
                 quickClient.newCall(req).execute().use { res ->
                     if (res.isSuccessful) (System.nanoTime() - started) / 1_000_000 else null
@@ -328,7 +329,7 @@ object Endpoints {
     private suspend fun topologyRelays(): List<String>? = withContext(Dispatchers.IO) {
         for (url in topologyUrls()) {
             val nodes = runSuspendCatching {
-                val req = Request.Builder().url(url).cacheControl(CacheControl.FORCE_NETWORK).build()
+                val req = Request.Builder().url(url).header(NetMonitor.PROBE_HEADER, "1").cacheControl(CacheControl.FORCE_NETWORK).build()
                 quickClient.newCall(req).execute().use { res ->
                     if (!res.isSuccessful) return@use null
                     val root = kotlinx.serialization.json.Json.parseToJsonElement(res.body?.string() ?: "")
@@ -344,7 +345,7 @@ object Endpoints {
 
     private suspend fun relayAlive(n: Int): Boolean = withContext(Dispatchers.IO) {
         runSuspendCatching {
-            val req = Request.Builder().url("https://api.r$n.$RELAY_ZONE/health").cacheControl(CacheControl.FORCE_NETWORK).build()
+            val req = Request.Builder().url("https://api.r$n.$RELAY_ZONE/health").header(NetMonitor.PROBE_HEADER, "1").cacheControl(CacheControl.FORCE_NETWORK).build()
             quickClient.newCall(req).execute().use { it.isSuccessful }
         }.getOrDefault(false)
     }
@@ -374,7 +375,7 @@ object Endpoints {
 
     private suspend fun healthy(base: String): Boolean = withContext(Dispatchers.IO) {
         runSuspendCatching {
-            val req = Request.Builder().url("$base/health").cacheControl(CacheControl.FORCE_NETWORK).build()
+            val req = Request.Builder().url("$base/health").header(NetMonitor.PROBE_HEADER, "1").cacheControl(CacheControl.FORCE_NETWORK).build()
             quickClient.newCall(req).execute().use { it.isSuccessful }
         }.getOrDefault(false)
     }

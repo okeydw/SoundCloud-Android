@@ -185,24 +185,29 @@ object LinkClaims {
 object Startup {
     @Volatile
     private var done = false
+    @Volatile
+    private var onlineDone = false
 
     fun reset() {
         done = false
+        onlineDone = false
     }
 
     fun run(context: Context) {
-        if (done) return
-        done = true
-        WaveState.restore()
-        Tiles.restore()
         val app = context.applicationContext
-        App.scope.launch { Dislikes.seed() }
-        App.scope.launch { BlockedArtists.refresh() }
-        App.scope.launch { Auras.loadMine() }
-        App.scope.launch { NickStyles.loadMine() }
-        App.scope.launch { UserTags.loadMine() }
-        if (Prefs.offline) return
+        if (!done) {
+            done = true
+            WaveState.restore()
+            Tiles.restore()
+            App.scope.launch { Dislikes.seed() }
+            App.scope.launch { BlockedArtists.refresh() }
+        }
+        if (onlineDone || Prefs.offline) return
+        onlineDone = true
         App.scope.launch {
+            launch { Auras.loadMine() }
+            launch { NickStyles.loadMine() }
+            launch { UserTags.loadMine() }
             launch { runCatching { Api.subscription() }.onSuccess { Prefs.saveStar(it.premium) } }
             launch { runCatching { PartnerRefFlow.flushPending() } }
             launch { runCatching { Likes.refreshSuperlikes() } }
@@ -322,6 +327,7 @@ object Health {
                     Prefs.setOfflineAuto(false)
                     Logs.add("net", "relay $node reachable → online")
                     toast(context, R.string.offline_auto_off)
+                    Startup.run(context)
                     App.scope.launch { runCatching { Likes.refreshSuperlikes() } }
                     PlaylistPrefetch.run(context)
                 }

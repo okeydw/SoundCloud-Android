@@ -3,6 +3,8 @@ package com.scd.android
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.TimeSource
@@ -66,13 +68,21 @@ object Library {
     }
 
     suspend fun refreshPlaylists(offline: Boolean) {
-        runCatching { Api.likedPlaylists(fresh = false) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onSuccess { likedPlaylists = if (it.complete) it.collection else (it.collection + likedPlaylists).distinctBy { p -> p.urn } }
-        if (offline) return
-        runCatching { Api.likedPlaylists(fresh = true) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onSuccess {
-            likedPlaylists = if (it.complete) it.collection else (it.collection + likedPlaylists).distinctBy { p -> p.urn }
-            LikedPlaylists.seed(force = true)
+        if (offline) {
+            runCatching { Api.likedPlaylists(fresh = false) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onSuccess { likedPlaylists = if (it.complete) it.collection else (it.collection + likedPlaylists).distinctBy { p -> p.urn } }
+            return
         }
-        LocalPlaylists.sync()
+        runCatching { Api.likedPlaylists(fresh = false) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onSuccess { likedPlaylists = if (it.complete) it.collection else (it.collection + likedPlaylists).distinctBy { p -> p.urn } }
+        coroutineScope {
+            val localJob = async {
+                runCatching { LocalPlaylists.sync() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            }
+            runCatching { Api.likedPlaylists(fresh = true) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.onSuccess {
+                likedPlaylists = if (it.complete) it.collection else (it.collection + likedPlaylists).distinctBy { p -> p.urn }
+                LikedPlaylists.seed(force = true)
+            }
+            localJob.await()
+        }
         PlaylistPrefetch.run()
     }
 
@@ -120,15 +130,20 @@ object Library {
             if (session != Api.sessionId) throw kotlinx.coroutines.CancellationException("Session changed")
             val previousSize = tracks.size
             batch.collection.forEach { tracks.getOrPut(it.urn) { it } }
-            if (!batch.has_more) break
-            check(tracks.size > previousSize) { "Likes page did not advance" }
+            if (!batch.has_more || tracks.size == previousSize) break
             page++
         }
         val result = tracks.values.toList()
-        Likes.replaceAll(result, since)
+        val suspiciousShrink = result.size < Likes.urns.size / 2 && Likes.urns.size >= 20 && since != Likes.snapshot()
+        if (suspiciousShrink) {
+            Likes.seed(result, since)
+        } else {
+            Likes.replaceAll(result, since)
+        }
         likedSnapshot = LikedSnapshot(session, result, TimeSource.Monotonic.markNow())
-        val visible = Likes.visible(result)
+        val visible = Likes.visible(if (suspiciousShrink) (result + soundprint).distinctBy { it.urn } else result)
         soundprint = visible.take(300)
+        PlayerWidgets.refreshLibrary()
         visible
     }
 

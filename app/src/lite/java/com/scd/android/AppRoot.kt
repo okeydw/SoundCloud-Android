@@ -72,9 +72,18 @@ fun isAppDark(): Boolean = when (Prefs.theme) {
 
 @Composable
 fun AppRoot(controller: MediaController?) {
-    val base = if (isAppDark()) DarkColors else LightColors
+    val dark = isAppDark()
+    val pureBlack = OledGuard.pureBlackActive(dark, Prefs.oledPureBlack)
+    val base = if (dark) DarkColors else LightColors
     val accent = Color(Prefs.accent)
     var scheme = base.copy(primary = accent, secondary = accent)
+    if (pureBlack) {
+        scheme = scheme.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceVariant = Color(0xFF0A0A0C),
+        )
+    }
     if (Prefs.textColor != 0) {
         val text = Color(Prefs.textColor)
         scheme = scheme.copy(
@@ -88,13 +97,13 @@ fun AppRoot(controller: MediaController?) {
         androidx.compose.material3.Typography().withThemeFont(fontFamily)
     }
     MaterialTheme(colorScheme = scheme, typography = typography) {
-        val customBackground = Prefs.backgroundImage != null || Prefs.bgColor1 != 0
+        val customBackground = !pureBlack && (Prefs.backgroundImage != null || Prefs.bgColor1 != 0)
         Box(
             Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            AppBackground()
+            if (!pureBlack) AppBackground()
             Surface(
                 Modifier.fillMaxSize(),
                 color = if (customBackground) Color.Transparent else MaterialTheme.colorScheme.background,

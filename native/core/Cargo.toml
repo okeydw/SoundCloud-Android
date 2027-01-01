@@ -10,6 +10,7 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 sc-net = { git = "https://github.com/zxcloli666/SoundCloud-Core", rev = "0e51d4fa6d555e70d5497a84f054d437f0be0984" }
 sc-api = { git = "https://github.com/zxcloli666/SoundCloud-Core", rev = "0e51d4fa6d555e70d5497a84f054d437f0be0984" }
 sc-store = { git = "https://github.com/zxcloli666/SoundCloud-Core", rev = "0e51d4fa6d555e70d5497a84f054d437f0be0984" }
+sc-dsp = { git = "https://github.com/zxcloli666/SoundCloud-Core", rev = "9670aad58a19d365d908ad74c2f8ef467005ba26", default-features = false, features = ["eq", "fx", "limiter", "diag"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
@@ -26,6 +27,15 @@ jni = "0.21"
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
+
+[profile.release.package.sc-dsp]
+opt-level = 3
+
+[profile.release.package.biquad]
+opt-level = 3
+
+[profile.release.package.rustfft]
+opt-level = 3
 
 [patch."https://github.com/zxcloli666/SoundCloud-Core"]
 sc-net = { path = "vendor/sc-net" }

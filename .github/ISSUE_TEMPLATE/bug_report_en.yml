@@ -1,0 +1,52 @@
+name: Bug report (English)
+description: Report a bug or crash in SoundCloud Android
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please attach logs from the app: **Settings -> Logs -> Export** (copy or file).
+  - type: dropdown
+    id: edition
+    attributes:
+      label: App edition
+      options:
+        - SoundCloud Full (Glass)
+        - SoundCloud Lite
+        - Both editions
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version / build
+      placeholder: "0.5.1 (build 21)"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: "Pixel 8, Android 15"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Opened...\n2. Tapped...\n3. Happened..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshot
+      description: Paste relevant logs or attach a screenshot/video.
+      render: text

@@ -15,4 +15,12 @@ object AppIntents {
             ?: context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?: Intent()
     }
+
+    fun recognizeOverlayIntent(context: Context): Intent {
+        val target = runCatching {
+            Class.forName("com.scd.android.RecognizeOverlayActivity")
+        }.getOrNull()
+        return target?.let { Intent(context, it) }
+            ?: mainIntent(context).putExtra("open_recognize", true)
+    }
 }

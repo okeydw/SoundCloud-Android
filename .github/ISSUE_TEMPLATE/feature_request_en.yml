@@ -1,0 +1,27 @@
+name: Feature request (English)
+description: Suggest a new feature or improvement for SoundCloud Android
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: edition
+    attributes:
+      label: App edition
+      options:
+        - SoundCloud Full (Glass)
+        - SoundCloud Lite
+        - Both editions
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to add or improve?
+      placeholder: Describe the feature or improvement in detail.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it useful?
+      placeholder: What problem or inconvenience does this solve?

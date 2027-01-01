@@ -33,11 +33,53 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra("open_player", false)) {
             NowPlaying.openPlayerRequest = true
         }
+        if (intent.getBooleanExtra("open_queue", false)) {
+            NowPlaying.openQueueRequest = true
+        }
+        if (intent.getBooleanExtra("open_wave", false)) {
+            NowPlaying.openWaveRequest = true
+        }
+        intent.getStringExtra("open_search_query")?.takeIf { it.isNotBlank() }?.let {
+            NowPlaying.openSearchQuery = it
+        }
+        if (intent.getBooleanExtra("open_recognize", false)) {
+            NavEvents.openRecognize()
+        }
         intent.getStringExtra("open_playlist_urn")?.let { urn ->
             NavEvents.openPlaylist(urn, intent.getStringExtra("open_playlist_title") ?: "")
         }
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("audio/") == true) {
+            val streamUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            if (streamUri != null) {
+                val app = applicationContext
+                App.scope.launch {
+                    val track = LocalAudio.importUri(app, streamUri)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        if (track != null) NavEvents.openLocalTrack(track)
+                        else android.widget.Toast.makeText(app, app.getString(R.string.local_audio_failed), android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            return
+        }
         if (intent.action != Intent.ACTION_VIEW) return
         val data = intent.data ?: return
+        if (data.scheme == "content" || data.scheme == "file") {
+            val app = applicationContext
+            App.scope.launch {
+                val track = LocalAudio.importUri(app, data)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    if (track != null) NavEvents.openLocalTrack(track)
+                    else android.widget.Toast.makeText(app, app.getString(R.string.local_audio_failed), android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            return
+        }
         if (SpotifyPkce.isCallback(this, data)) {
             val app = applicationContext
             App.scope.launch {
@@ -83,6 +125,20 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (data.scheme == "scd") {
+            if (data.host == "widget") {
+                when (data.path) {
+                    "/open" -> NowPlaying.openPlayerRequest = true
+                    "/recognize" -> NavEvents.openRecognize()
+                    "/wave" -> PlayerWidgets.handle(applicationContext, PlayerWidgets.ACTION_PLAY_WAVE) {}
+                    "/playlist" -> data.getQueryParameter("urn")?.let {
+                        NavEvents.openPlaylist(it, data.getQueryParameter("title").orEmpty())
+                    }
+                    "/toggle" -> PlayerWidgets.handle(applicationContext, PlayerWidgets.ACTION_TOGGLE) {}
+                    "/next" -> PlayerWidgets.handle(applicationContext, PlayerWidgets.ACTION_NEXT) {}
+                    "/previous" -> PlayerWidgets.handle(applicationContext, PlayerWidgets.ACTION_PREV) {}
+                }
+                return
+            }
             val parsed = QrLink.parse(data.toString())
             when {
                 parsed == null -> Logs.add("qr", "external scd link ignored: malformed")

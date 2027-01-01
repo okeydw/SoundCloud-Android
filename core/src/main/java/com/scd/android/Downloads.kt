@@ -145,7 +145,7 @@ object Downloads {
         priority: TrackTurns.Priority,
         wanted: Quality,
     ): Boolean = withContext(Dispatchers.IO) {
-        if (track.urn in inProgress || YouTubeImport.isYouTube(track.urn)) return@withContext false
+        if (track.urn in inProgress || !isScUrn(track.urn)) return@withContext false
         val directory = volumes.destination(track.urn, existing = true) ?: return@withContext false
         val old = fileFor(track.urn)
         if (!old.exists()) return@withContext false
@@ -240,7 +240,7 @@ object Downloads {
     private val finishedListeners = java.util.concurrent.ConcurrentHashMap<String, (File) -> Unit>()
 
     suspend fun redownload(context: Context, tracks: List<Track>, onReady: ((String, File) -> Unit)? = null) {
-        val list = tracks.filter { !YouTubeImport.isYouTube(it.urn) }.distinctBy { it.urn }
+        val list = tracks.filter { isScUrn(it.urn) }.distinctBy { it.urn }
         if (list.isEmpty()) return
         withContext(Dispatchers.IO) {
             for (t in list) ScDataSource.invalidateNow(t.urn)
@@ -266,7 +266,7 @@ object Downloads {
     fun upgradeInBackground(urn: String?) {
         if (urn == null || Prefs.offline || !isDownloaded(urn)) return
         if (!downloadHq) return
-        if (YouTubeImport.isYouTube(urn) || recentlyNoHq(urn)) return
+        if (!isScUrn(urn) || recentlyNoHq(urn)) return
         val target = QualityLadder.allowed(QualityLadder.downloadWanted())
         if (Quality.fromLabel(storedQuality(urn)).rank >= target.rank) return
         val track = synchronized(index) { index[urn] } ?: return
@@ -322,7 +322,7 @@ object Downloads {
         }
     }
 
-    private val audioExts = listOf("m4a", "mp3", "ogg", "aac", "webm")
+    private val audioExts = listOf("m4a", "mp3", "ogg", "flac", "wav", "aac", "webm")
 
     private val SAFE_NAME_RE = Regex("[^A-Za-z0-9._-]")
     private val artPathCache = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -392,6 +392,8 @@ object Downloads {
             (head[0].toInt() and 0xFF) == 0x1A && (head[1].toInt() and 0xFF) == 0x45 && (head[2].toInt() and 0xFF) == 0xDF -> "webm"
             at(4, "ftyp") -> "m4a"
             at(0, "OggS") -> "ogg"
+            at(0, "fLaC") -> "flac"
+            at(0, "RIFF") -> "wav"
             at(0, "ID3") -> "mp3"
             (head[0].toInt() and 0xFF) == 0xFF && (head[1].toInt() and 0xE6) == 0xE2 -> "mp3"
             (head[0].toInt() and 0xFF) == 0xFF && (head[1].toInt() and 0xF6) == 0xF0 -> "aac"
@@ -490,8 +492,17 @@ object Downloads {
         return cut
     }
 
+    private val downloadDispatcher by lazy {
+        okhttp3.Dispatcher().apply {
+            maxRequests = 4
+            maxRequestsPerHost = 2
+        }
+    }
+
     private val client by lazy {
         AudioRoute.builder(Api.http)
+            .dispatcher(downloadDispatcher)
+            .connectionPool(okhttp3.ConnectionPool(4, 2, java.util.concurrent.TimeUnit.MINUTES))
             .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .build()
@@ -609,8 +620,22 @@ object Downloads {
         val req = Api.authorize(Request.Builder().url(url), url)
             .cacheControl(okhttp3.CacheControl.Builder().noStore().build())
             .build()
+        val call = client.newCall(req)
+        val lastProgress = java.util.concurrent.atomic.AtomicLong(android.os.SystemClock.elapsedRealtime())
+        val stalled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val watchdog = App.scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(2_000L)
+                if (android.os.SystemClock.elapsedRealtime() - lastProgress.get() >= 30_000L) {
+                    stalled.set(true)
+                    call.cancel()
+                    break
+                }
+            }
+        }
         return try {
-            client.newCall(req).execute().use { res ->
+            call.execute().use { res ->
+                lastProgress.set(android.os.SystemClock.elapsedRealtime())
                 onStatus(if (res.header("content-length") == "0") -1 else res.code, res.header("retry-after"))
                 if (!res.isSuccessful || res.header("content-length") == "0") {
                     Api.noteSoundCloudFailure(res.peekBody(16_384).string(), res.request.header("x-session-id"))
@@ -620,7 +645,19 @@ object Downloads {
                 }
                 val body = res.body ?: return@use false
                 onHeader(res.header("x-audio-quality")?.lowercase())
-                tmp.outputStream().use { out -> body.byteStream().copyTo(out) }
+                tmp.outputStream().use { out ->
+                    val buf = ByteArray(16 * 1024)
+                    val input = body.byteStream()
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        if (n > 0) {
+                            lastProgress.set(android.os.SystemClock.elapsedRealtime())
+                            out.write(buf, 0, n)
+                        }
+                    }
+                }
+                if (stalled.get()) return@use false
                 AudioNormalize.repair(tmp)
                 val ok = looksLikeAudio(tmp)
                 if (!ok) Logs.add("download", "not audio (${tmp.length()} B) @$host")
@@ -635,6 +672,8 @@ object Downloads {
                 hostDown[host] = System.currentTimeMillis()
             }
             false
+        } finally {
+            watchdog.cancel()
         }
     }
 
@@ -734,6 +773,33 @@ object Downloads {
 
     fun localFile(urn: String): File? = if (ready && isDownloaded(urn)) fileFor(urn).takeIf { it.exists() } else null
 
+    suspend fun updateTrackMetadata(urn: String, title: String, artist: String, artBytes: ByteArray?): Track? = withContext(Dispatchers.IO) {
+        if (!ready) return@withContext null
+        val current = synchronized(index) { index[urn] } ?: return@withContext null
+        var newArtwork = current.artwork_url
+        if (artBytes != null && artBytes.isNotEmpty()) {
+            val base = baseName(urn)
+            dir.listFiles()?.filter { it.name.startsWith("${base}_art_") && it.name.endsWith(".jpg") }?.forEach { it.delete() }
+            val artFile = File(dir, "${base}_art_${System.currentTimeMillis()}.jpg")
+            artFile.writeBytes(artBytes)
+            runCatching { artFor(urn).delete() }
+            invalidateArtCache(urn)
+            newArtwork = artFile.toURI().toString()
+        }
+        val updated = current.copy(
+            title = title.ifBlank { current.title },
+            user = (current.user ?: TrackUser()).copy(username = artist.ifBlank { current.displayArtist }),
+            artwork_url = newArtwork,
+        )
+        synchronized(index) {
+            index[urn] = updated
+            saveIndex()
+            downloaded = index.keys.toSet()
+        }
+        postMain { LocalAudio.metadataVersion++ }
+        updated
+    }
+
     suspend fun importFrom(track: Track, audio: java.io.InputStream, art: java.io.InputStream?): Boolean = fileAccess.use(track.urn) {
         importFromFile(track, audio, art)
     }
@@ -827,6 +893,7 @@ object Downloads {
             var quality = ""
             var sawTruncated = false
             ScDataSource.noteStorageQuality(track.urn, track.scdMeta?.storage_quality, overwrite = false)
+            if (LocalAudio.isLocal(track.urn)) return@withContext false
             if (YouTubeImport.isYouTube(track.urn)) {
                 val ok = runSuspendCatching { YouTubeImport.downloadTo(track, tmp) }
                     .onFailure { Logs.add("download", "${track.title.take(24)} → YouTube: ${it.message?.take(80)}") }
@@ -904,7 +971,7 @@ object Downloads {
                 downloaded = index.keys.toSet()
             }
             finishedListeners.remove(track.urn)?.let { cb -> runCatching { cb(target) } }
-            runCatching { downloadArt(track) }
+            runCatching { kotlinx.coroutines.withTimeoutOrNull(8_000L) { downloadArt(track) } }
             if (YouTubeImport.isYouTube(track.urn)) YoutubeCaptions.afterDownload(track.urn.removePrefix(YouTubeImport.PREFIX))
             TrackVisuals.afterAudio(track)
             WaveCache.prefetch(track.urn, track.waveform_url)
@@ -972,13 +1039,24 @@ object Downloads {
         var saved = 0
         var failed = 0
         try {
+            val retryLater = ArrayDeque<Track>()
+            val deferred = HashSet<String>()
+            val queue = ArrayDeque(pending)
             notifyProgress(done, total, job.playlistUrn, job.playlistTitle, single)
-            for (t in pending) {
+            while (queue.isNotEmpty() || retryLater.isNotEmpty()) {
                 if (job.key != null && job.key in cancelledKeys) break
+                val t = if (queue.isNotEmpty()) queue.removeFirst() else retryLater.removeFirst()
+                val alreadyDeferred = t.urn in deferred
                 val ok = when {
                     job.upgrade -> upgradeOne(t, TrackTurns.Priority.BULK, QualityLadder.upgradeWanted())
                     job.key != null && !single -> download(t, TrackTurns.Priority.BULK)
                     else -> download(t, TrackTurns.Priority.BACKGROUND)
+                }
+                if (!ok && !single && queue.isNotEmpty() && !alreadyDeferred) {
+                    deferred += t.urn
+                    retryLater.addLast(t)
+                    Logs.add("download", "deferred stalled track ${t.urn} to end of queue")
+                    continue
                 }
                 done++
                 if (ok) saved++ else failed++

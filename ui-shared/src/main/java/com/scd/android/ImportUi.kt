@@ -781,5 +781,6 @@ fun VkAccountSection() {
         ) { Text(stringResource(R.string.import_acc_forget)) }
     }
     Hint(stringResource(R.string.import_vk_note))
+    GuideLink("vk-music")
     ImportProgress()
 }

@@ -5,7 +5,7 @@ import android.content.ContextWrapper
 import java.util.Locale
 
 object LocaleHelper {
-    val languages = listOf("system", "en", "ru", "be", "zh", "de", "fr", "es", "tr", "ko")
+    val languages = listOf("system", "en", "ru", "uk", "be", "zh", "de", "fr", "es", "tr", "ko")
 
     fun wrap(base: Context, lang: String): Context {
         if (lang == "system") return base

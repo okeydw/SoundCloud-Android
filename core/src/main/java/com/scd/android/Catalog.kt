@@ -84,12 +84,20 @@ data class CatalogArtist(
 @Serializable
 data class ArtistAlbum(
     val id: String = "",
+    val album_id: String? = null,
+    val sc_playlist_urn: String? = null,
     val title: String = "",
     val type: String = "",
+    val kind: String = "",
     val release_year: Int? = null,
     val cover_url: String? = null,
     val role: String = "",
-)
+) {
+    val resolvedAlbumId: String? get() = album_id?.takeIf { it.isNotBlank() } ?: id.takeIf { it.isNotBlank() }
+    val resolvedPlaylistUrn: String? get() = sc_playlist_urn?.takeIf { it.isNotBlank() }
+    val resolvedKind: String get() = type.ifBlank { kind }
+    val stableKey: String get() = resolvedAlbumId ?: resolvedPlaylistUrn ?: "$title:${release_year ?: 0}:$role"
+}
 
 @Serializable
 data class AlbumArtist(
@@ -249,7 +257,7 @@ object CatalogRepo {
         }
         val res = Api.catalogArtistTracks(id, role, sort, page, PAGE)
         val real = res.collection.filter { !it.urn.startsWith("wanted:") }
-        val result = real to res.collection.isNotEmpty()
+        val result = real to res.has_more
         if (page == 0) synchronized(tracksCache) {
             tracksCache[key] = Cached(result, System.currentTimeMillis())
             trim(tracksCache)

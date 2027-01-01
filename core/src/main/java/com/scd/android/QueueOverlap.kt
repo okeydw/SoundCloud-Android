@@ -15,6 +15,7 @@ internal class QueueOverlap(
     private var rejected: MediaItem? = null
     private var promotedItem: MediaItem? = null
     private var fadeLength = 0L
+    private var fadeStartedMs = 0L
     private var progress = 0f
     private var held = false
 
@@ -28,6 +29,7 @@ internal class QueueOverlap(
         fromId = null
         promotedItem = null
         fadeLength = 0L
+        fadeStartedMs = 0L
         progress = 0f
         held = false
     }
@@ -64,9 +66,11 @@ internal class QueueOverlap(
         }
         val old = tail
         if (old != null) {
+            val elapsed = (android.os.SystemClock.elapsedRealtime() - fadeStartedMs).coerceAtLeast(0L)
             val left = AudioProfiles.playbackEnd(old.currentMediaItem?.mediaId, old.duration) - old.currentPosition
             if (old.playerError != null || old.currentMediaItem?.mediaId != fromId ||
-                old.playbackState == Player.STATE_ENDED || left <= 0L || (!old.playWhenReady && !held)
+                old.playbackState == Player.STATE_ENDED || old.playbackState == Player.STATE_IDLE ||
+                left <= 0L || elapsed >= fadeLength + 1_000L || (!old.playWhenReady && !held)
             ) {
                 reset()
                 return 1f
@@ -75,8 +79,12 @@ internal class QueueOverlap(
                 held = false
                 old.play()
             }
+            val timeProgress = if (fadeLength > 0L) (elapsed.toFloat() / fadeLength).coerceIn(0f, 1f) else 1f
+            val posProgress = if (fadeLength > 0L) (1f - left.toFloat() / fadeLength).coerceIn(0f, 1f) else 1f
             if (main.isPlaying) {
-                progress = maxOf(progress, (1f - left.toFloat() / fadeLength).coerceIn(0f, 1f))
+                progress = maxOf(progress, posProgress, timeProgress)
+            } else {
+                progress = maxOf(progress, timeProgress)
             }
             old.volume = timerGain * crossfadeGain(1f - progress, curve)
             return crossfadeGain(progress, curve)
@@ -130,9 +138,10 @@ internal class QueueOverlap(
         standby = null
         tail = main
         fadeLength = left
+        fadeStartedMs = android.os.SystemClock.elapsedRealtime()
         promotedItem = next
-        incoming.play()
         promote(incoming)
+        incoming.play()
         return 0f
     }
 

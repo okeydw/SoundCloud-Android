@@ -180,6 +180,12 @@ object ProfileStyleCatalog {
 
 object NickStyles {
     private const val TTL_MS = 120_000L
+    private const val KEY_MINE = "nick_style_mine"
+    private val json = kotlinx.serialization.json.Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
+    private var sp: android.content.SharedPreferences? = null
     private val cache = mutableStateMapOf<String, NickStyleInfo?>()
     private val fetchedAt = HashMap<String, Long>()
 
@@ -187,6 +193,22 @@ object NickStyles {
         private set
     var myFonts by mutableStateOf<List<CustomFontMeta>>(emptyList())
         private set
+
+    fun init(context: android.content.Context) {
+        val prefs = context.applicationContext.getSharedPreferences("profile_style", android.content.Context.MODE_PRIVATE)
+        sp = prefs
+        val raw = prefs.getString(KEY_MINE, null)
+        if (!raw.isNullOrBlank()) {
+            mine = runCatching { json.decodeFromString(NickStyleInfo.serializer(), raw) }.getOrNull()
+        }
+    }
+
+    private fun storeMine(info: NickStyleInfo?) {
+        mine = info
+        sp?.edit()?.apply {
+            if (info == null) remove(KEY_MINE) else putString(KEY_MINE, json.encodeToString(NickStyleInfo.serializer(), info))
+        }?.apply()
+    }
 
     private fun keyOf(urn: String?): String? = urn?.let { scIdOf(it) ?: it.trim().takeIf(String::isNotEmpty) }
 
@@ -205,7 +227,7 @@ object NickStyles {
         val info = runSuspendCatching { Api.userNickStyle(urn) }.getOrNull() ?: return
         fetchedAt[key] = System.currentTimeMillis()
         withContext(Dispatchers.Main) {
-            if (key == keyOf(Prefs.userUrn)) mine = info else cache[key] = info
+            if (key == keyOf(Prefs.userUrn)) storeMine(info) else cache[key] = info
         }
     }
 
@@ -215,7 +237,7 @@ object NickStyles {
         val info = runSuspendCatching { Api.userNickStyle(urn) }
         val fonts = if (Prefs.star) runSuspendCatching { Api.myCustomFonts() }.getOrNull() else null
         withContext(Dispatchers.Main) {
-            if (info.isSuccess) mine = info.getOrNull()
+            if (info.isSuccess) storeMine(info.getOrNull())
             if (fonts != null) myFonts = fonts
         }
     }
@@ -223,13 +245,13 @@ object NickStyles {
     suspend fun saveMine(style: NickStyleInfo): Boolean = withContext(Dispatchers.IO) {
         val clean = ProfileStyleCatalog.normalizeNickStyle(style)
         val saved = runSuspendCatching { Api.saveNickStyle(clean) }.getOrNull() ?: return@withContext false
-        withContext(Dispatchers.Main) { mine = saved }
+        withContext(Dispatchers.Main) { storeMine(saved) }
         true
     }
 
     suspend fun resetMine(): Boolean = withContext(Dispatchers.IO) {
         val ok = runSuspendCatching { Api.deleteNickStyle() }.isSuccess
-        if (ok) withContext(Dispatchers.Main) { mine = null }
+        if (ok) withContext(Dispatchers.Main) { storeMine(null) }
         ok
     }
 
@@ -244,7 +266,7 @@ object NickStyles {
     }
 
     fun reset() {
-        mine = null
+        storeMine(null)
         myFonts = emptyList()
         cache.clear()
         fetchedAt.clear()
@@ -253,6 +275,13 @@ object NickStyles {
 
 object UserTags {
     private const val TTL_MS = 120_000L
+    private const val KEY_MINE = "user_tag_mine"
+    private const val KEY_ACTIVE = "user_tag_active_id"
+    private val json = kotlinx.serialization.json.Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
+    private var sp: android.content.SharedPreferences? = null
     private val cache = mutableStateMapOf<String, UserTagInfo?>()
     private val fetchedAt = HashMap<String, Long>()
 
@@ -262,6 +291,30 @@ object UserTags {
         private set
     var myActiveTagId by mutableStateOf<String?>(null)
         private set
+
+    fun init(context: android.content.Context) {
+        val prefs = context.applicationContext.getSharedPreferences("profile_style", android.content.Context.MODE_PRIVATE)
+        sp = prefs
+        val raw = prefs.getString(KEY_MINE, null)
+        if (!raw.isNullOrBlank()) {
+            mine = runCatching { json.decodeFromString(UserTagInfo.serializer(), raw) }.getOrNull()
+        }
+        myActiveTagId = prefs.getString(KEY_ACTIVE, null)
+    }
+
+    private fun storeMine(info: UserTagInfo?) {
+        mine = info
+        sp?.edit()?.apply {
+            if (info == null) remove(KEY_MINE) else putString(KEY_MINE, json.encodeToString(UserTagInfo.serializer(), info))
+        }?.apply()
+    }
+
+    private fun storeActiveId(id: String?) {
+        myActiveTagId = id
+        sp?.edit()?.apply {
+            if (id == null) remove(KEY_ACTIVE) else putString(KEY_ACTIVE, id)
+        }?.apply()
+    }
 
     private fun keyOf(urn: String?): String? = urn?.let { scIdOf(it) ?: it.trim().takeIf(String::isNotEmpty) }
 
@@ -282,7 +335,7 @@ object UserTags {
         fetchedAt[key] = System.currentTimeMillis()
         val info = result.getOrNull()
         withContext(Dispatchers.Main) {
-            if (key == keyOf(Prefs.userUrn)) mine = info else cache[key] = info
+            if (key == keyOf(Prefs.userUrn)) storeMine(info) else cache[key] = info
         }
     }
 
@@ -292,10 +345,10 @@ object UserTags {
         val current = runSuspendCatching { Api.userTag(urn) }
         val mineResp = runSuspendCatching { Api.myTags() }.getOrNull()
         withContext(Dispatchers.Main) {
-            if (current.isSuccess) mine = current.getOrNull()
+            if (current.isSuccess) storeMine(current.getOrNull())
             if (mineResp != null) {
                 myUnlocked = mineResp.unlocked
-                myActiveTagId = mineResp.active_tag_id
+                storeActiveId(mineResp.active_tag_id)
             }
         }
     }
@@ -305,16 +358,16 @@ object UserTags {
         if (result.isFailure) return@withContext false
         val updated = result.getOrNull()
         withContext(Dispatchers.Main) {
-            mine = updated
-            myActiveTagId = tagId
+            storeMine(updated)
+            storeActiveId(tagId)
         }
         true
     }
 
     fun reset() {
-        mine = null
+        storeMine(null)
         myUnlocked = emptyList()
-        myActiveTagId = null
+        storeActiveId(null)
         cache.clear()
     }
 }

@@ -125,11 +125,33 @@ fun glassPalette(
     bgColors: List<Color>? = null,
     sheenEnabled: Boolean = true,
     glowEnabled: Boolean = true,
+    oledPureBlack: Boolean = false,
 ): GlassPalette {
     val hover = lerp(accent, Color.White, 0.08f)
     val second = accent2 ?: accent
     val onAccent = if (lerp(accent, second, 0.5f).luminance() > 0.6f) Color.Black else Color.White
-    val base = if (dark) {
+    val pureBlack = dark && oledPureBlack
+    val base = if (pureBlack) {
+        GlassPalette(
+            dark = true,
+            bg = Color.Black,
+            text = Color.White.copy(alpha = 0.92f),
+            text2 = Color.White.copy(alpha = 0.55f),
+            text3 = Color.White.copy(alpha = 0.25f),
+            fillTop = Color.Black,
+            fillMid = Color.Black,
+            fillBottom = Color.Black,
+            border = Color.White.copy(alpha = 0.09f),
+            borderHi = Color.White.copy(alpha = 0.14f),
+            sheen = Color.Transparent,
+            scrim = Color.Black,
+            accent = accent,
+            accentHover = hover,
+            glow = Color.Transparent,
+            glowStrong = accent.copy(alpha = 0.22f),
+            onAccent = onAccent,
+        )
+    } else if (dark) {
         GlassPalette(
             dark = true,
             bg = Color(0xFF08080A),
@@ -174,7 +196,7 @@ fun glassPalette(
     if (textColor != null) {
         p = p.copy(text = textColor.copy(alpha = 0.94f), text2 = textColor.copy(alpha = 0.62f), text3 = textColor.copy(alpha = 0.32f))
     }
-    if (bgColors != null && bgColors.isNotEmpty()) {
+    if (!pureBlack && bgColors != null && bgColors.isNotEmpty()) {
         p = p.copy(bg = bgColors.first(), bgColors = bgColors)
     }
     return p
@@ -221,7 +243,7 @@ data class Fx(
         stars = mode != FxMode.Off,
         glow = mode != FxMode.Off,
         sheen = mode != FxMode.Off,
-        dockSpin = false,
+        dockSpin = mode == FxMode.Max,
         profileRingSpin = mode == FxMode.Max || mode == FxMode.Balance,
         motion = mode != FxMode.Off,
         ambientLoops = mode == FxMode.Max || mode == FxMode.Balance,
@@ -252,7 +274,7 @@ fun fxForPreset(mode: FxMode, blurSupported: Boolean): Fx = Fx(
     stars = mode != FxMode.Off,
     glow = mode != FxMode.Off,
     sheen = mode != FxMode.Off,
-    dockSpin = false,
+    dockSpin = mode == FxMode.Max,
     profileRingSpin = mode == FxMode.Max || mode == FxMode.Balance,
     motion = mode != FxMode.Off,
     ambientLoops = mode == FxMode.Max || mode == FxMode.Balance,
@@ -361,8 +383,9 @@ fun GlassTheme(content: @Composable () -> Unit) {
         Prefs.autoBatterySaver,
         BatterySaver.systemActive,
     ) { resolveFx(context) }
-    val palette = remember(dark, accent, accent2, textColor, bgKey, fx.sheen, fx.glow) {
-        glassPalette(dark, accent, accent2, textColor, customBackground(dark), sheenEnabled = fx.sheen, glowEnabled = fx.glow)
+    val pureBlack = OledGuard.pureBlackActive(dark, Prefs.oledPureBlack)
+    val palette = remember(dark, accent, accent2, textColor, bgKey, fx.sheen, fx.glow, pureBlack) {
+        glassPalette(dark, accent, accent2, textColor, customBackground(dark), sheenEnabled = fx.sheen, glowEnabled = fx.glow, oledPureBlack = pureBlack)
     }
     val base = if (dark) darkColorScheme() else lightColorScheme()
     val scheme = base.copy(
@@ -372,8 +395,8 @@ fun GlassTheme(content: @Composable () -> Unit) {
         background = palette.bg,
         primaryContainer = palette.glowStrong,
         onPrimaryContainer = palette.text,
-        surface = if (dark) Color(0xFF121216) else Color(0xFFFAFAFC),
-        surfaceVariant = if (dark) Color(0xFF1C1C22) else Color(0xFFE9E9EF),
+        surface = if (pureBlack) Color.Black else if (dark) Color(0xFF121216) else Color(0xFFFAFAFC),
+        surfaceVariant = if (pureBlack) Color(0xFF0A0A0C) else if (dark) Color(0xFF1C1C22) else Color(0xFFE9E9EF),
         onBackground = palette.text,
         onSurface = palette.text,
         onSurfaceVariant = palette.text2,

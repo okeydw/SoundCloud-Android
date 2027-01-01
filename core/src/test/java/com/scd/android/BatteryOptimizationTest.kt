@@ -68,4 +68,29 @@ class BatteryOptimizationTest {
         assertEquals(-0.5f, outF.float, 0f)
         processorF.reset()
     }
+
+    @Test
+    fun audioOffloadPolicyAndProcessorBypass() {
+        assertTrue(AudioOffloadPolicy.canOffload(false, false, false, 1f, 0f, false, false))
+        assertFalse(AudioOffloadPolicy.canOffload(true, false, false, 1f, 0f, false, false))
+        assertFalse(AudioOffloadPolicy.canOffload(false, true, false, 1f, 0f, false, false))
+        assertFalse(AudioOffloadPolicy.canOffload(false, false, true, 1f, 0f, false, false))
+        assertFalse(AudioOffloadPolicy.canOffload(false, false, false, 1.25f, 0f, false, false))
+        assertFalse(AudioOffloadPolicy.canOffload(false, false, false, 1f, 2f, false, false))
+        assertFalse(AudioOffloadPolicy.canOffload(false, false, false, 1f, 0f, true, false))
+        assertFalse(AudioOffloadPolicy.canOffload(false, false, false, 1f, 0f, false, true))
+
+        EqLive.publish(false, emptyList(), 0.0)
+        SoundFxLive.publish(SoundFxParams())
+        val offloadProcessor = EqProcessor(offloadAware = true)
+        val bypassed = offloadProcessor.configure(AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_FLOAT))
+        assertEquals(AudioProcessor.AudioFormat.NOT_SET, bypassed)
+        assertFalse(offloadProcessor.isActive)
+
+        EqLive.publish(true, List(10) { 3.0 }, 0.0)
+        val active = offloadProcessor.configure(AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_FLOAT))
+        assertEquals(48000, active.sampleRate)
+        assertTrue(offloadProcessor.isActive)
+        offloadProcessor.reset()
+    }
 }

@@ -29,10 +29,24 @@ internal class AudioScan {
     private var halfSecond = 0.0
     private var windows = 0
     private val blocks = mutableListOf<Double>()
+    private var explicitEdges = false
+    private var explicitLead = 0L
+    private var explicitTail = 0L
+    private var knownDurationMs: Long? = null
 
     fun configure(samplesPerSecond: Int) {
         require(samplesPerSecond > 0)
         rate = samplesPerSecond
+    }
+
+    fun setEdges(leadMs: Long, tailMs: Long) {
+        explicitEdges = true
+        explicitLead = leadMs.coerceAtLeast(0L)
+        explicitTail = tailMs.coerceAtLeast(0L)
+    }
+
+    fun setKnownDuration(durationMs: Long) {
+        if (durationMs > 0L) knownDurationMs = durationMs
     }
 
     fun sample(value: Double) {
@@ -61,17 +75,19 @@ internal class AudioScan {
         samples = 0
     }
 
-    fun finish(): AudioMeasurement? {
+    fun finish(overrideDurationMs: Long? = null): AudioMeasurement? {
         if (rate == 0 || total == 0L) return null
         closeWindow()
         if (windows > 0) blocks += halfSecond / windows
-        val duration = total * 1000 / rate
-        if (first < 0) return AudioMeasurement(1f, 0, 0, duration)
+        val duration = overrideDurationMs?.takeIf { it > 0L } ?: knownDurationMs ?: (total * 1000 / rate)
+        if (first < 0 && !explicitEdges) return AudioMeasurement(1f, 0, 0, duration)
+        if (blocks.isEmpty()) return AudioMeasurement(1f, if (explicitEdges) explicitLead else 0L, if (explicitEdges) explicitTail else 0L, duration)
         blocks.sort()
         val rms = sqrt(blocks.subList((blocks.size * 0.4).toInt(), blocks.size).average()).coerceAtLeast(1e-6)
-        val gain = min(0.14 / rms, 0.95 / peak).coerceIn(10.0.pow(-8.0 / 20), 10.0.pow(9.0 / 20))
-        return AudioMeasurement(if (abs(gain - 1.0) < 0.05) 1f else gain.toFloat(),
-            if (first >= 1500L) first - 50L else 0L, if (duration - last >= 1500L) last + 300L else 0L, duration)
+        val gain = min(0.14 / rms, 0.95 / peak.coerceAtLeast(1e-6)).coerceIn(10.0.pow(-8.0 / 20), 10.0.pow(9.0 / 20))
+        val lead = if (explicitEdges) explicitLead else if (first >= 1500L) first - 50L else 0L
+        val tail = if (explicitEdges) explicitTail else if (duration - last >= 1500L) last + 300L else 0L
+        return AudioMeasurement(if (abs(gain - 1.0) < 0.05) 1f else gain.toFloat(), lead, tail, duration)
     }
 }
 

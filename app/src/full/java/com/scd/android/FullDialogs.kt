@@ -61,9 +61,11 @@ fun GlassModalFrame(modifier: Modifier = Modifier, content: @Composable () -> Un
             .softShadow(RoundedCornerShape(30.dp), 24.dp, Color.Black.copy(alpha = if (p.dark) 0.55f else 0.18f), 8.dp)
             .clip(RoundedCornerShape(30.dp))
             .background(p.scrim)
-            .glass(RoundedCornerShape(30.dp), p, shadow = 0.dp, tint = p.glow.copy(alpha = 0.08f)),
+            .glass(RoundedCornerShape(30.dp), p, shadow = 0.dp, tint = p.glow.copy(alpha = 0.08f), blur = false),
     ) {
-        content()
+        androidx.compose.runtime.CompositionLocalProvider(LocalBackdropHaze provides null) {
+            content()
+        }
     }
 }
 

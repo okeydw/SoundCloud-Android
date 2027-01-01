@@ -83,6 +83,8 @@ fun MainScreen(controller: MediaController?, onSignOut: () -> Unit) {
     var openArtist by rememberSaveable { mutableStateOf<String?>(null) }
     var openPlaylist by rememberSaveable(stateSaver = PlaylistRefSaver) { mutableStateOf<Playlist?>(null) }
     var routes by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showRecognize by remember { mutableStateOf(false) }
+    var showQueueFromWidget by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val liveController by rememberUpdatedState(controller)
 
@@ -128,6 +130,33 @@ fun MainScreen(controller: MediaController?, onSignOut: () -> Unit) {
             showPlayer = true
             NowPlaying.openPlayerRequest = false
         }
+    }
+    LaunchedEffect(NowPlaying.openQueueRequest) {
+        if (NowPlaying.openQueueRequest) {
+            NowPlaying.openQueueRequest = false
+            showQueueFromWidget = true
+        }
+    }
+    LaunchedEffect(NowPlaying.openWaveRequest) {
+        if (NowPlaying.openWaveRequest) {
+            NowPlaying.openWaveRequest = false
+            showPlayer = false
+            openArtist = null
+            openPlaylist = null
+            routes = emptyList()
+            tab = Tab.Wave
+        }
+    }
+    LaunchedEffect(NowPlaying.openSearchQuery) {
+        val q = NowPlaying.openSearchQuery ?: return@LaunchedEffect
+        NowPlaying.openSearchQuery = null
+        showPlayer = false
+        openArtist = null
+        openPlaylist = null
+        routes = emptyList()
+        tab = Tab.Search
+        Search.type(q)
+        Search.search(0)
     }
 
     LaunchedEffect(NavEvents.route) {
@@ -200,6 +229,19 @@ fun MainScreen(controller: MediaController?, onSignOut: () -> Unit) {
             }
         }
     }
+    LaunchedEffect(NavEvents.pendingLocalTrack) {
+        val track = NavEvents.pendingLocalTrack ?: return@LaunchedEffect
+        NavEvents.consumeLocalTrack()
+        openArtist = null
+        openPlaylist = null
+        if (Playback.playSingle({ liveController }, track)) showPlayer = true
+    }
+    LaunchedEffect(NavEvents.recognizeRequest) {
+        if (NavEvents.recognizeRequest) {
+            NavEvents.consumeRecognize()
+            showRecognize = true
+        }
+    }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalMediaController provides controller) {
     Scaffold(
@@ -256,6 +298,14 @@ fun MainScreen(controller: MediaController?, onSignOut: () -> Unit) {
                     text = stringResource(if (Health.noInternet) R.string.no_internet else R.string.server_down),
                     container = MaterialTheme.colorScheme.errorContainer,
                     content = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            } else if (Prefs.offline) {
+                Banner(
+                    icon = R.drawable.ic_no_wifi,
+                    text = stringResource(R.string.offline_mode_on),
+                    container = MaterialTheme.colorScheme.surfaceVariant,
+                    content = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = { Prefs.setOfflineMode(false) },
                 )
             }
             Updates.available?.let { (tag, url) ->
@@ -339,6 +389,25 @@ fun MainScreen(controller: MediaController?, onSignOut: () -> Unit) {
                 showPlayer = false
                 openArtist = urn
             },
+        )
+    }
+    if (showQueueFromWidget && controller != null) {
+        PlayerQueueDialog(controller) { showQueueFromWidget = false }
+    }
+    if (showRecognize) {
+        RecognizeDialog(
+            glass = false,
+            onPausePlayback = { controller?.pause() },
+            onPlayTrack = { t -> play(listOf(t), t) },
+            onSearchQuery = { text ->
+                tab = Tab.Search
+                openArtist = null
+                openPlaylist = null
+                routes = emptyList()
+                Search.type(text)
+                Search.search(0)
+            },
+            onDismiss = { showRecognize = false },
         )
     }
     }

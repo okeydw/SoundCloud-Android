@@ -88,7 +88,7 @@ fun LanguageDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
 @Composable
 fun languageLabels(): Map<String, String> = mapOf(
     "system" to stringResource(R.string.theme_system),
-    "en" to "English", "ru" to "Русский", "be" to "Беларуская",
+    "en" to "English", "ru" to "Русский", "uk" to "Українська", "be" to "Беларуская",
     "zh" to "中文", "de" to "Deutsch", "fr" to "Français",
     "es" to "Español", "tr" to "Türkçe", "ko" to "한국어",
 )

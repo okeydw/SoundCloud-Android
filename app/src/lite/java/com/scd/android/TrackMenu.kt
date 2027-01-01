@@ -42,6 +42,11 @@ fun TrackMenuDialog(track: Track, onDismiss: () -> Unit, onPlay: () -> Unit, onR
     val scope = rememberCoroutineScope()
     var picking by remember { mutableStateOf(false) }
     var blocking by remember { mutableStateOf(false) }
+    var editingLocal by remember { mutableStateOf(false) }
+    if (editingLocal) {
+        LocalTrackEditDialog(track, onDismiss = { editingLocal = false; onDismiss() })
+        return
+    }
     if (picking) {
         PlaylistPickDialog(track, onDismiss = onDismiss)
         return
@@ -99,6 +104,9 @@ fun TrackMenuDialog(track: Track, onDismiss: () -> Unit, onPlay: () -> Unit, onR
                 }
             }
             MenuRow(R.drawable.ic_plus, stringResource(R.string.add_to_playlist)) { picking = true }
+            if (LocalAudio.isLocal(track.urn)) {
+                MenuRow(R.drawable.ic_edit, stringResource(R.string.local_audio_edit)) { editingLocal = true }
+            }
             val liked = Likes.isLiked(track.urn)
             if (!track.external) MenuRow(if (liked) R.drawable.ic_heart_filled else R.drawable.ic_heart, stringResource(if (liked) R.string.notif_unlike else R.string.notif_like)) {
                 onDismiss()

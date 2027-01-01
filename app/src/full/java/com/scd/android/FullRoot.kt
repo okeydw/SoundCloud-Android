@@ -22,8 +22,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -93,6 +95,7 @@ class Nav {
     var stack by mutableStateOf<List<Screen>>(emptyList())
         private set
     var player by mutableStateOf(false)
+    var waveDockHidden by mutableStateOf(false)
 
     val top: Screen? get() = stack.lastOrNull()
 
@@ -212,6 +215,8 @@ fun FullMain(controller: MediaController?, offlineGuest: Boolean, onSignOut: () 
     val nav = remember { Nav() }
     val haze = remember { HazeState() }
     var tab by rememberSaveable { mutableStateOf(if (offlineGuest) FullTab.Me else FullTab.Flow) }
+    var showRecognize by remember { mutableStateOf(false) }
+    var showQueueFromWidget by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val liveController by rememberUpdatedState(controller)
     val offline = Prefs.offline || offlineGuest
@@ -257,6 +262,29 @@ fun FullMain(controller: MediaController?, offlineGuest: Boolean, onSignOut: () 
             NowPlaying.openPlayerRequest = false
         }
     }
+    LaunchedEffect(NowPlaying.openQueueRequest) {
+        if (NowPlaying.openQueueRequest) {
+            NowPlaying.openQueueRequest = false
+            showQueueFromWidget = true
+        }
+    }
+    LaunchedEffect(NowPlaying.openWaveRequest) {
+        if (NowPlaying.openWaveRequest) {
+            NowPlaying.openWaveRequest = false
+            nav.player = false
+            nav.clear()
+            tab = FullTab.Flow
+        }
+    }
+    LaunchedEffect(NowPlaying.openSearchQuery) {
+        val q = NowPlaying.openSearchQuery ?: return@LaunchedEffect
+        NowPlaying.openSearchQuery = null
+        nav.player = false
+        nav.clear()
+        tab = FullTab.Search
+        Search.type(q)
+        Search.search(0)
+    }
     LaunchedEffect(NavEvents.route) {
         val r = NavEvents.route ?: return@LaunchedEffect
         NavEvents.consumeRoute()
@@ -299,26 +327,53 @@ fun FullMain(controller: MediaController?, offlineGuest: Boolean, onSignOut: () 
             }
         }
     }
+    LaunchedEffect(NavEvents.pendingLocalTrack) {
+        val track = NavEvents.pendingLocalTrack ?: return@LaunchedEffect
+        NavEvents.consumeLocalTrack()
+        if (Playback.playSingle({ liveController }, track)) nav.player = true
+    }
+    LaunchedEffect(NavEvents.recognizeRequest) {
+        if (NavEvents.recognizeRequest) {
+            NavEvents.consumeRecognize()
+            showRecognize = true
+        }
+    }
 
     BackHandler(enabled = nav.stack.isNotEmpty() && !nav.player) { nav.pop() }
 
     val top = nav.top
     val immersive = top == Screen.WaveS || top == Screen.SettingsS
-    LaunchedEffect(nav.player, top) {
-        NowPlaying.finePosition = nav.player || top == Screen.WaveS
+    LaunchedEffect(nav.player, top, tab) {
+        NowPlaying.finePosition = nav.player || top == Screen.WaveS || (top == null && tab == FullTab.Flow)
     }
     val fxNow = LocalFx.current
-    val settingsBackdrop = if (top == Screen.SettingsS && fxNow.blur) remember { HazeState() } else null
+    val backdropHaze = if (fxNow.blur) remember { HazeState() } else null
     val activeHaze = if (fxNow.blur) haze else null
     val hasTrack by remember { derivedStateOf { NowPlaying.urn != null } }
-    val dockPad = if (immersive) 0.dp else if (hasTrack) 160.dp else 88.dp
+    val wavePlaying by remember {
+        derivedStateOf {
+            val u = NowPlaying.urn ?: return@derivedStateOf false
+            ShuffleQueue.isWave(u) || WaveFeedback.isOwned(u) || (NowPlaying.autoContinue && LocalRadio.trackRadioSeed == null)
+        }
+    }
+    val hideMiniOnWave = tab == FullTab.Flow && top == null && wavePlaying
+    val hideDockOnWave = tab == FullTab.Flow && top == null && !nav.player && nav.waveDockHidden
+    val showMiniDock = hasTrack && !hideMiniOnWave
+    val dockPad = if (immersive) 0.dp else if (showMiniDock) 160.dp else 88.dp
     val flavorUi = rememberFullFlavorUi()
-    androidx.compose.runtime.CompositionLocalProvider(LocalNav provides nav, LocalDockPadding provides dockPad,
-        LocalSettingsBackdrop provides settingsBackdrop, LocalFlavorUi provides flavorUi) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalNav provides nav,
+        LocalDockPadding provides dockPad,
+        LocalBackdropHaze provides backdropHaze,
+        LocalSettingsBackdrop provides backdropHaze,
+        LocalFlavorUi provides flavorUi,
+        LocalNickFontResolver provides ::nickFontFamily,
+        LocalAmbientLoops provides fxNow.ambientLoops,
+    ) {
         val screens = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().then(if (activeHaze != null && !nav.player) Modifier.hazeSource(activeHaze) else Modifier)) {
-                MainBackdrop(settingsBackdrop, active = !nav.player)
+                MainBackdrop(backdropHaze, active = !nav.player)
                 AnimatedContent(
                     targetState = top ?: tab,
                     contentKey = { screenKey(it) },
@@ -377,6 +432,14 @@ fun FullMain(controller: MediaController?, offlineGuest: Boolean, onSignOut: () 
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     )
                     Spacer(Modifier.height(8.dp))
+                } else if (Prefs.offline && !offlineGuest) {
+                    GlassChip(
+                        stringResource(R.string.offline_mode_on),
+                        icon = R.drawable.ic_no_wifi,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                        onClick = { Prefs.setOfflineMode(false) },
+                    )
+                    Spacer(Modifier.height(8.dp))
                 }
                 Updates.available?.let { (tag, url) ->
                     var prompt by remember { mutableStateOf(false) }
@@ -397,14 +460,22 @@ fun FullMain(controller: MediaController?, offlineGuest: Boolean, onSignOut: () 
                     if (prompt) UpdatePrompt(tag, url, onDismiss = { prompt = false })
                 }
                 AnimatedVisibility(
-                    visible = !immersive,
-                    enter = fadeIn(tween(400)) + slideInVertically(tween(500, easing = EaseApple)) { it / 2 },
-                    exit = fadeOut(tween(200)) + slideOutVertically(tween(300)) { it / 2 },
+                    visible = !immersive && !hideDockOnWave,
+                    enter = fadeIn(tween(380)) + slideInVertically(tween(420, easing = EaseApple)) { it },
+                    exit = fadeOut(tween(300)) + slideOutVertically(tween(380, easing = EaseApple)) { it },
                 ) {
                     val dockHaze = if (nav.player) null else activeHaze
                     Column {
-                        LiquidPillDock(controller, dockHaze, videoVisible = !nav.player, onOpen = { nav.player = true })
-                        if (hasTrack) Spacer(Modifier.height(10.dp))
+                        AnimatedVisibility(
+                            visible = showMiniDock,
+                            enter = expandVertically(tween(280, easing = EaseApple), clip = false) + fadeIn(tween(220)),
+                            exit = shrinkVertically(tween(240, easing = EaseApple), clip = false) + fadeOut(tween(180)),
+                        ) {
+                            Column {
+                                LiquidPillDock(controller, dockHaze, videoVisible = !nav.player, onOpen = { nav.player = true })
+                                Spacer(Modifier.height(10.dp))
+                            }
+                        }
                         if (!offlineGuest) {
                             FloatingTabDock(
                                 tabs = listOf(
@@ -430,6 +501,27 @@ fun FullMain(controller: MediaController?, offlineGuest: Boolean, onSignOut: () 
                 exit = slideOutVertically(tween(380, easing = EaseApple)) { it } + fadeOut(tween(250)),
             ) {
                 controller?.let { c -> PlayerGlass(c, onClose = { nav.player = false }) }
+            }
+            if (showQueueFromWidget && controller != null) {
+                QueueSheet(controller, onDismiss = { showQueueFromWidget = false })
+            }
+            if (showRecognize) {
+                RecognizeDialog(
+                    glass = true,
+                    onPausePlayback = { controller?.pause() },
+                    onPlayTrack = { t ->
+                        scope.launch {
+                            if (Playback.playSingle({ liveController }, t)) nav.player = true
+                        }
+                    },
+                    onSearchQuery = { text ->
+                        tab = FullTab.Search
+                        nav.clear()
+                        Search.type(text)
+                        Search.search(0)
+                    },
+                    onDismiss = { showRecognize = false },
+                )
             }
         }
     }

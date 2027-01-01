@@ -27,7 +27,7 @@ class App : Application(), ImageLoaderFactory {
         appContext = applicationContext
         Prefs.init(this)
         BatterySaver.start(this)
-        ThemeFonts.init()
+        ThemeFonts.init(this)
         Together.init(this)
         Endpoints.init(this)
         Api.initHttp(this)
@@ -48,6 +48,8 @@ class App : Application(), ImageLoaderFactory {
         Dislikes.init(this)
         BlockedArtists.init(this)
         Auras.init(this)
+        NickStyles.init(this)
+        UserTags.init(this)
         LocalPlaylists.init(this)
         PlaylistSnapshots.init(this)
         ExternalAccounts.init(this)
@@ -69,6 +71,15 @@ class App : Application(), ImageLoaderFactory {
 
     private fun installCrashLog() {
         val sp = getSharedPreferences("crash", MODE_PRIVATE)
+        val dir = java.io.File(filesDir, "crash-logs")
+        val latest = dir.listFiles()?.filter { it.isFile }?.maxByOrNull { it.lastModified() }
+        val seen = sp.getString("last_loaded_file", null)
+        if (latest != null && latest.name != seen) {
+            runCatching {
+                Logs.add("crash", latest.readText().take(4000))
+                sp.edit().putString("last_loaded_file", latest.name).apply()
+            }
+        }
         sp.getString("last", null)?.let {
             Logs.add("crash", it)
             sp.edit().remove("last").apply()
@@ -76,15 +87,21 @@ class App : Application(), ImageLoaderFactory {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {
+                dir.mkdirs()
                 val text = buildString {
                     append(error.javaClass.name).append(": ").append(error.message)
-                    error.stackTrace.take(6).forEach { append("\n  at ").append(it) }
+                    error.stackTrace.take(18).forEach { append("\n  at ").append(it) }
                     error.cause?.let { c ->
                         append("\ncaused by ").append(c.javaClass.name).append(": ").append(c.message)
-                        c.stackTrace.take(4).forEach { append("\n  at ").append(it) }
+                        c.stackTrace.take(10).forEach { append("\n  at ").append(it) }
                     }
+                    val tail = Logs.recent(60)
+                    if (tail.isNotBlank()) append("\n\n--- recent logs ---\n").append(tail)
                 }
-                sp.edit().putString("last", text).commit()
+                val file = java.io.File(dir, "crash_${System.currentTimeMillis()}.log")
+                file.writeText(text)
+                dir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() }?.drop(5)?.forEach { it.delete() }
+                sp.edit().putString("last", text.take(2000)).commit()
             }
             previous?.uncaughtException(thread, error)
         }

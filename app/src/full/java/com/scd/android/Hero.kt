@@ -78,7 +78,7 @@ private fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphi
 @Composable
 internal fun ProfileList(state: LazyListState, colors: List<Color>, bottomPadding: Dp = 0.dp, content: LazyListScope.() -> Unit) {
     Box(Modifier.fillMaxSize()) {
-        if (colors.isNotEmpty() && LocalFx.current.glow) {
+        if (colors.isNotEmpty() && LocalFx.current.glow && LocalFx.current.orbs > 0) {
             ProfileAura(state, colors, bottomPadding)
         }
         GlassList(state = state, content = content)
@@ -221,7 +221,7 @@ fun SegmentDock(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
             .padding(5.dp),
     ) {
         val w = maxWidth / labels.size.coerceAtLeast(1)
-        val x by animateDpAsState(w * selected, tween(500, easing = EaseApple), label = "seg")
+        val x by animateDpAsState(w * selected, tween(if (fx.motion) 500 else 0, easing = EaseApple), label = "seg")
         Box(
             Modifier
                 .offset(x = x)

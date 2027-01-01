@@ -32,12 +32,12 @@ object OfflineCoverVideos {
         !dir.exists() || (dir.listFiles()?.all { it.isFile && it.delete() } == true && dir.delete())
     }
 
-    suspend fun save(track: Track, candidates: List<TrackVideo>): Boolean = withContext(Dispatchers.IO) {
+    suspend fun save(track: Track, candidates: List<TrackVideo>, force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         if (candidates.none { it.kind in VideoCovers.kinds } || Prefs.offline) return@withContext false
-        Downloads.fileAccess.use(track.urn) { store(track, candidates) }
+        Downloads.fileAccess.use(track.urn) { store(track, candidates, force) }
     }
 
-    private suspend fun store(track: Track, candidates: List<TrackVideo>): Boolean {
+    private suspend fun store(track: Track, candidates: List<TrackVideo>, force: Boolean): Boolean {
         val epoch = MediaCache.visualEpoch
         val pinned = Downloads.localFile(track.urn)
         val cached = Downloads.visualCacheAudio(track.urn)
@@ -71,7 +71,7 @@ object OfflineCoverVideos {
                     currentCoroutineContext().ensureActive()
                     return synchronized(commitLock) {
                         if (pinned == null && epoch != MediaCache.visualEpoch) return@synchronized false
-                        if (!Prefs.videoArtwork || Downloads.localFile(track.urn) != pinned || pinned != null && !pinned.isFile) return@synchronized false
+                        if ((!force && !Prefs.videoArtwork) || Downloads.localFile(track.urn) != pinned || pinned != null && !pinned.isFile) return@synchronized false
                         if (!dir.isDirectory && !dir.mkdirs()) return@synchronized false
                         Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
                         true

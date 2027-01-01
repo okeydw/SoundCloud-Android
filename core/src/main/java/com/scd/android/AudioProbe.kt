@@ -43,7 +43,9 @@ object AudioProbe {
                 Scan(false, null, "no audio track")
             } else {
                 ex.selectTrack(track)
-                Scan(true, lastSampleMs(ex), null)
+                val format = ex.getTrackFormat(track)
+                val declaredUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else -1L
+                Scan(true, lastSampleMs(ex, declaredUs), null, declaredUs.takeIf { it > 0L }?.div(1000L))
             }
         } catch (e: Exception) {
             Scan(false, null, e.javaClass.simpleName)
@@ -88,16 +90,29 @@ object AudioProbe {
                 ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
             } ?: return Scan(false, null, "no audio track")
             ex.selectTrack(track)
-            var last = -1L
-            while (true) {
-                val t = ex.sampleTime
-                if (t < 0L) break
-                if (t > last) last = t
-                if (!ex.advance()) break
-            }
             val format = ex.getTrackFormat(track)
-            val declared = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) / 1000 else null
-            Scan(true, (last / 1000).takeIf { it > 0L }, null, declared?.takeIf { it > 0L })
+            val declaredUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else -1L
+            var last = -1L
+            if (declaredUs > 300_000_000L) {
+                ex.seekTo((declaredUs - 15_000_000L).coerceAtLeast(0L), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                while (true) {
+                    val t = ex.sampleTime
+                    if (t < 0L) break
+                    if (t > last) last = t
+                    if (!ex.advance()) break
+                }
+            }
+            if (last < 0L) {
+                ex.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                while (true) {
+                    val t = ex.sampleTime
+                    if (t < 0L) break
+                    if (t > last) last = t
+                    if (!ex.advance()) break
+                }
+            }
+            val declared = declaredUs.takeIf { it > 0L }?.div(1000L)
+            Scan(true, (last / 1000).takeIf { it > 0L }, null, declared)
         } catch (e: Exception) {
             Scan(false, null, describe(e))
         } finally {
@@ -112,13 +127,25 @@ object AudioProbe {
         return "${root.javaClass.simpleName}$msg" + if (at.isNotEmpty()) " at $at" else ""
     }
 
-    private fun lastSampleMs(ex: MediaExtractor): Long? {
+    private fun lastSampleMs(ex: MediaExtractor, declaredUs: Long = -1L): Long? {
         var last = -1L
-        while (true) {
-            val t = ex.sampleTime
-            if (t < 0L) break
-            if (t > last) last = t
-            if (!ex.advance()) break
+        if (declaredUs > 300_000_000L) {
+            ex.seekTo((declaredUs - 15_000_000L).coerceAtLeast(0L), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            while (true) {
+                val t = ex.sampleTime
+                if (t < 0L) break
+                if (t > last) last = t
+                if (!ex.advance()) break
+            }
+        }
+        if (last < 0L) {
+            if (declaredUs > 300_000_000L) ex.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            while (true) {
+                val t = ex.sampleTime
+                if (t < 0L) break
+                if (t > last) last = t
+                if (!ex.advance()) break
+            }
         }
         return (last / 1000).takeIf { it > 0L }
     }

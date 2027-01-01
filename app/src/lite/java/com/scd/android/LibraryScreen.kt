@@ -88,6 +88,20 @@ fun LibraryScreen(
     var view by remember { mutableStateOf<LibView>(LibView.Root) }
     var showSettings by remember { mutableStateOf(false) }
     var showCreate by remember { mutableStateOf(false) }
+    var editingLocal by remember { mutableStateOf<Track?>(null) }
+    val ctx = LocalContext.current
+    val libScope = rememberCoroutineScope()
+    val pickAudio = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            libScope.launch {
+                val track = LocalAudio.importUri(ctx, uri)
+                if (track != null) editingLocal = track
+                else android.widget.Toast.makeText(ctx, ctx.getString(R.string.local_audio_failed), android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
 
     LaunchedEffect(Unit) { Library.loadSoundprint() }
@@ -123,6 +137,9 @@ fun LibraryScreen(
         }
     }
 
+    editingLocal?.let { t ->
+        LocalTrackEditDialog(t, onDismiss = { editingLocal = null })
+    }
     BackHandler(enabled = view != LibView.Root) { view = LibView.Root }
 
     when (val v = view) {
@@ -174,7 +191,6 @@ fun LibraryScreen(
                 }
             }
 
-            val printLikes = Library.soundprint
             val visibleLocal = LocalPlaylists.visible
             val likedAll = Library.likedPlaylists
             val albums = remember(visibleLocal) { visibleLocal.filter { it.savedAlbum } }
@@ -187,26 +203,12 @@ fun LibraryScreen(
             val ownPlaylists = remember(visibleLocal) {
                 visibleLocal.filterNot { it.savedAlbum }.sortedByDescending { Prefs.playlistPinned(it.asPlaylist().urn) }
             }
-            val likedPlaylists = remember(likedAll) {
-                likedAll.filterNot { it.isAlbum }.distinctBy { it.urn }.sortedByDescending { Prefs.playlistPinned(it.urn) }
+            val ownUrns = remember(ownPlaylists) { ownPlaylists.mapTo(hashSetOf()) { it.asPlaylist().urn } }
+            val likedPlaylists = remember(likedAll, ownUrns) {
+                likedAll.filterNot { it.isAlbum || it.urn in ownUrns }.distinctBy { it.urn }.sortedByDescending { Prefs.playlistPinned(it.urn) }
             }
             val likedArtists = remember(LikedArtists.artists) { LikedArtists.artists.distinctBy { it.urn } }
             LiteList {
-                if (printLikes.isNotEmpty()) {
-                    item {
-                        SoundprintCard(
-                            liked = printLikes,
-                            onGenre = { g -> view = LibView.LikedGenre(g.key, g.label) },
-                            onPlayYourSound = {
-                                val mix = printLikes.filter(Playback::playable).distinctBy { it.urn }
-                                if (mix.isNotEmpty()) {
-                                    ShuffleQueue.enable()
-                                    play(mix, mix.random())
-                                }
-                            },
-                        )
-                    }
-                }
                 item {
                     LibRow(R.drawable.ic_heart, stringResource(R.string.liked)) { view = LibView.Liked }
                 }
@@ -292,6 +294,7 @@ fun LibraryScreen(
             title = stringResource(R.string.downloads),
             onBack = { view = LibView.Root },
             loader = { page, _ -> Library.downloadedPage(page) },
+            onAddLocal = { runCatching { pickAudio.launch(arrayOf("audio/*")) } },
         )
 
         LibView.HistoryView -> LibTracks(
@@ -497,6 +500,7 @@ private fun LibTracks(
     removeDownloadsOf: String? = null,
     likes: Boolean = false,
     history: Boolean = false,
+    onAddLocal: (() -> Unit)? = null,
 ) {
     val controller = LocalMediaController.current
     val sorting = rememberTrackSort(listKey ?: shuffleKey ?: title)
@@ -609,6 +613,9 @@ private fun LibTracks(
     }
 
     LaunchedEffect(Unit) { load(0) }
+    LaunchedEffect(LocalAudio.metadataVersion) {
+        if (onAddLocal != null && LocalAudio.metadataVersion > 0) load(0)
+    }
 
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
@@ -638,6 +645,16 @@ private fun LibTracks(
 
     Column(Modifier.fillMaxSize()) {
         val actions: @Composable () -> Unit = {
+            if (onAddLocal != null) {
+                IconButton(onClick = onAddLocal) {
+                    Icon(
+                        painterResource(R.drawable.ic_plus),
+                        stringResource(R.string.local_audio_add),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
             if (onClear != null && items.isNotEmpty()) {
                 IconButton(onClick = { confirmClear = true }) {
                     Icon(

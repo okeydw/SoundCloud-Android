@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 
@@ -61,6 +62,62 @@ internal fun VideoPlacement() {
         AppSlider(
             value = Prefs.coverOpacity / 100f,
             onValueChange = { Prefs.changeCoverOpacity(kotlin.math.round(it * 100f).toInt()) },
+        )
+    }
+}
+
+@Composable
+internal fun ClipsCacheControl() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var sizeBytes by remember { mutableLongStateOf(0L) }
+    var confirm by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        sizeBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            MediaCache.clipsSizeBytes(ctx)
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(stringResource(R.string.settings_delete_clips), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(R.string.settings_delete_clips_sub, android.text.format.Formatter.formatShortFileSize(ctx, sizeBytes)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        OutlinedButton(
+            enabled = sizeBytes > 0L,
+            onClick = { confirm = true },
+        ) {
+            Text(stringResource(R.string.delete))
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(stringResource(R.string.settings_delete_clips)) },
+            text = { Text(stringResource(R.string.settings_delete_clips_confirm)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    scope.launch {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            MediaCache.clearClips(ctx)
+                        }
+                        sizeBytes = 0L
+                        android.widget.Toast.makeText(ctx, R.string.settings_clips_deleted, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
 }

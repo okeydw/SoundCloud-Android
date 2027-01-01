@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -205,7 +206,8 @@ fun CatalogArtistDetail(id: String) {
                     }
                     Spacer(Modifier.height(6.dp))
                 }
-                val shownTracks = if (tracks.isEmpty() && sort == "popular") a.popular_tracks else tracks
+                val popularClean = a.popular_tracks.filterNot { it.urn.startsWith("wanted:") }.distinctBy { it.urn }
+                val shownTracks = if (tracks.isEmpty() && sort == "popular") popularClean else tracks
                 trackItems(shownTracks, onPlay = { t -> Playback.play(controller, shownTracks, t, source = "catalog:$id", more = { pager.all() }) })
                 if (pager.hasMore || pager.error != null) {
                     item(key = "more") {
@@ -218,12 +220,15 @@ fun CatalogArtistDetail(id: String) {
                     }
                 }
             }
-            CatalogPane.Albums -> items(albums, key = { "al:" + it.id }) { al ->
-                AlbumRowGlass(al.title, al.cover_url, listOfNotNull(stringResource(albumKindRes(al.type)), al.release_year?.toString()).joinToString(" · ")) {
-                    nav.push(Screen.AlbumS(al.id))
+            CatalogPane.Albums -> itemsIndexed(albums, key = { idx, al -> "al:$idx:${al.stableKey}" }) { _, al ->
+                AlbumRowGlass(al.title, al.cover_url, listOfNotNull(stringResource(albumKindRes(al.resolvedKind)), al.release_year?.toString()).joinToString(" · ")) {
+                    al.resolvedAlbumId?.let { nav.push(Screen.AlbumS(it)) }
+                        ?: al.resolvedPlaylistUrn?.let {
+                            nav.push(Screen.PlaylistS(Playlist(urn = it, title = al.title, artwork_url = al.cover_url, kind = al.resolvedKind.ifBlank { "album" })))
+                        }
                 }
             }
-            CatalogPane.Related -> items(a.related_artists, key = { "r:" + it.id }) { r ->
+            CatalogPane.Related -> itemsIndexed(a.related_artists, key = { idx, r -> "r:$idx:${r.id}" }) { _, r ->
                 ArtistRowGlass(r.name, r.avatar_url, r.country) { nav.push(Screen.CatalogS(r.id)) }
             }
             CatalogPane.About -> item(key = "bio") {
@@ -328,7 +333,7 @@ fun AlbumDetail(id: String) {
             item(key = "cast") {
                 SectionHeader(stringResource(R.string.catalog_cast), null, Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
             }
-            items(others, key = { "c:" + it.id }) { c -> ArtistRowGlass(c.name, c.avatar_url, c.role) { nav.push(Screen.CatalogS(c.id)) } }
+            itemsIndexed(others, key = { idx, c -> "c:$idx:${c.id}" }) { _, c -> ArtistRowGlass(c.name, c.avatar_url, c.role) { nav.push(Screen.CatalogS(c.id)) } }
         }
     }
 }

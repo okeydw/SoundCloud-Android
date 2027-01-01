@@ -52,7 +52,7 @@ object YouTubePictures {
         listOfNotNull(Downloads.localFile(urn)?.let(::file), file(Downloads.visualCacheAudio(urn))).firstOrNull { it.isFile }?.toURI()?.toASCIIString()
     }
 
-    suspend fun save(track: Track): Boolean = withContext(Dispatchers.IO) {
+    suspend fun save(track: Track, force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         Downloads.fileAccess.use(track.urn) {
             val epoch = MediaCache.visualEpoch
             val pinned = Downloads.localFile(track.urn)
@@ -72,7 +72,7 @@ object YouTubePictures {
                 for (format in formats(track.urn)) {
                     val ok = try { YouTubeImport.client.downloadPicture(format, tmp) } catch (_: java.io.IOException) { false }
                     currentCoroutineContext().ensureActive()
-                    if (ok && readableVideo(tmp) && Prefs.videoArtwork && Downloads.localFile(track.urn) == pinned &&
+                    if (ok && readableVideo(tmp) && (force || Prefs.videoArtwork) && Downloads.localFile(track.urn) == pinned &&
                         (pinned != null || epoch == MediaCache.visualEpoch)) {
                         java.nio.file.Files.move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
                         return@use true

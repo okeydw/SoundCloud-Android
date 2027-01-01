@@ -61,6 +61,104 @@ object ClearMp4 {
         return (0..3).fold(0) { value, i -> (value shl 8) or (bytes[offset + i].toInt() and 255) }
     }
 
+    private fun u32(bytes: ByteArray, offset: Int): Long? {
+        if (offset < 0 || offset > bytes.size - 4) return null
+        return ((bytes[offset].toLong() and 0xFFL) shl 24) or
+            ((bytes[offset + 1].toLong() and 0xFFL) shl 16) or
+            ((bytes[offset + 2].toLong() and 0xFFL) shl 8) or
+            (bytes[offset + 3].toLong() and 0xFFL)
+    }
+
+    private fun u64(bytes: ByteArray, offset: Int): Long? {
+        if (offset < 0 || offset > bytes.size - 8) return null
+        var v = 0L
+        for (i in 0..7) v = (v shl 8) or (bytes[offset + i].toLong() and 0xFFL)
+        return v
+    }
+
+    fun declaredDurationMs(prefix: ByteArray): Long? {
+        if (prefix.size < 16) return null
+        if (prefix[4] != 0x66.toByte() || prefix[5] != 0x74.toByte() || prefix[6] != 0x79.toByte() || prefix[7] != 0x70.toByte()) {
+            return null
+        }
+        var o = 0
+        while (o <= prefix.size - 8) {
+            val rawSize = u32(prefix, o) ?: return null
+            val type = String(prefix, o + 4, 4, Charsets.US_ASCII)
+            var hdr = 8
+            val boxSize = when {
+                rawSize == 1L -> {
+                    hdr = 16
+                    u64(prefix, o + 8) ?: return null
+                }
+                rawSize == 0L -> (prefix.size - o).toLong()
+                else -> rawSize
+            }
+            if (boxSize < hdr) return null
+            if (type == "moov") {
+                val limit = if (boxSize > Int.MAX_VALUE.toLong() || o.toLong() + boxSize > prefix.size.toLong()) {
+                    prefix.size
+                } else {
+                    o + boxSize.toInt()
+                }
+                return mvhdDurationMs(prefix, o + hdr, limit)
+            }
+            val next = o.toLong() + boxSize
+            if (next <= o.toLong() || next > prefix.size.toLong()) return null
+            o = next.toInt()
+        }
+        return null
+    }
+
+    private fun mvhdDurationMs(bytes: ByteArray, start: Int, end: Int): Long? {
+        var o = start
+        while (o <= end - 8) {
+            val rawSize = u32(bytes, o) ?: return null
+            val type = String(bytes, o + 4, 4, Charsets.US_ASCII)
+            var hdr = 8
+            val boxSize = when {
+                rawSize == 1L -> {
+                    hdr = 16
+                    u64(bytes, o + 8) ?: return null
+                }
+                rawSize == 0L -> (end - o).toLong()
+                else -> rawSize
+            }
+            if (boxSize < hdr) return null
+            val boxEnd = if (boxSize > Int.MAX_VALUE.toLong() || o.toLong() + boxSize > end.toLong()) {
+                end
+            } else {
+                o + boxSize.toInt()
+            }
+            if (type == "mvhd") {
+                val body = o + hdr
+                if (body >= boxEnd) return null
+                val version = bytes[body].toInt() and 0xFF
+                return when (version) {
+                    0 -> {
+                        if (body + 20 > boxEnd) return null
+                        val timescale = u32(bytes, body + 12) ?: return null
+                        val duration = u32(bytes, body + 16) ?: return null
+                        if (timescale <= 0L || duration <= 0L || duration == 0xFFFFFFFFL) return null
+                        (duration * 1000L) / timescale
+                    }
+                    1 -> {
+                        if (body + 32 > boxEnd) return null
+                        val timescale = u32(bytes, body + 20) ?: return null
+                        val duration = u64(bytes, body + 24) ?: return null
+                        if (timescale <= 0L || duration <= 0L) return null
+                        (duration * 1000L) / timescale
+                    }
+                    else -> null
+                }
+            }
+            val next = o.toLong() + boxSize
+            if (next <= o.toLong() || next > end.toLong()) return null
+            o = next.toInt()
+        }
+        return null
+    }
+
     private fun clearTracks(moov: ByteArray): Set<Int> = buildSet {
         Cenc.iterBoxes(moov, 8, moov.size) { type, start, end ->
             if (type == "trak") {

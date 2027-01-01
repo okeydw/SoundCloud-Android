@@ -21,7 +21,7 @@ class FxConfigTest {
         assertTrue(maxSupported.pulse)
         assertTrue(maxSupported.glow)
         assertTrue(maxSupported.sheen)
-        assertFalse(maxSupported.dockSpin)
+        assertTrue(maxSupported.dockSpin)
         assertTrue(maxSupported.profileRingSpin)
         assertTrue(maxSupported.motion)
 

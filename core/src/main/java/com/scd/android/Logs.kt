@@ -59,4 +59,8 @@ object Logs {
     }
 
     fun dump(): String = synchronized(lock) { buffer.joinToString("\n") }
+
+    fun recent(limit: Int = 60): String = synchronized(lock) {
+        buffer.take(limit).joinToString("\n")
+    }
 }

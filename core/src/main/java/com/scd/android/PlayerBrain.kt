@@ -180,7 +180,8 @@ internal class PlayerBrain(
     private fun sleepPause() {
         player.pause()
         SleepTimer.cancel()
-        player.volume = crossVol
+        crossVol = 1f
+        applyVolume()
         Logs.add("player", "sleep timer: paused")
     }
 
@@ -199,7 +200,8 @@ internal class PlayerBrain(
         if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
             if (SleepTimer.endOfTrack) {
                 SleepTimer.cancel()
-                player.volume = crossVol
+                crossVol = 1f
+                applyVolume()
                 Logs.add("player", "sleep timer: paused after the track")
             } else if (player.hasNextMediaItem()) {
                 player.play()
@@ -639,7 +641,10 @@ internal class PlayerBrain(
         val expected = maxOf(item.mediaMetadata.extras?.getLong("duration") ?: 0L, DurationCache.get(urn))
         val actual = player.duration
         if (actual <= 0L || actual == C.TIME_UNSET) return
-        if (!ScDataSource.isSnippetLength(actual)) {
+        val tolerance = maxOf(4_000L, (expected * 0.04).toLong())
+        val snippet = ScDataSource.isSnippetLength(actual)
+        val truncated = expected > 45_000L && actual + tolerance < expected
+        if (!snippet && !truncated) {
             previewUrns.remove(urn)
             return
         }
@@ -718,6 +723,7 @@ internal class PlayerBrain(
 
         val index = player.currentMediaItemIndex
         if (Prefs.offline) return
+        if (!snippet && urn in snippetHandled) return
         previewUrns.add(urn)
         player.stop()
         player.seekTo(index, 0)
@@ -729,10 +735,16 @@ internal class PlayerBrain(
             if (player.currentMediaItem != item || player.currentMediaItemIndex != index ||
                 session != Api.sessionId || Prefs.offline) return@launch
             if (retry) {
-                Logs.add("player", "snippet ${actual / 1000}s of ${expected / 1000}s → trying full sources")
-                ScDataSource.forceHq(urn, true)
-                val url = Api.streamUrl(urn, hq = true, goPlus = goPlus)
-                player.replaceMediaItem(index, item.buildUpon().setUri(url).build())
+                if (snippet) {
+                    Logs.add("player", "snippet ${actual / 1000}s of ${expected / 1000}s → trying full sources")
+                    ScDataSource.forceHq(urn, true)
+                    val url = Api.streamUrl(urn, hq = true, goPlus = goPlus)
+                    player.replaceMediaItem(index, item.buildUpon().setUri(url).build())
+                } else {
+                    Logs.add("player", "truncated ${actual / 1000}s of ${expected / 1000}s → refetching")
+                    val url = Api.streamUrl(urn)
+                    player.replaceMediaItem(index, item.buildUpon().setUri(url).build())
+                }
                 player.prepare()
             } else {
                 if (player.playWhenReady) recoverMissingSource(item, PlaybackException(

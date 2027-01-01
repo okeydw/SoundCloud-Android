@@ -21,6 +21,8 @@ internal fun SilentVideo(stream: CoverStream, modifier: Modifier, urn: String, h
         val upstream = DefaultDataSource.Factory(context)
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(upstream))
+            .setReleaseTimeoutMs(300L)
+            .setDetachSurfaceTimeoutMs(300L)
             .build().apply {
                 trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
                 volume = 0f

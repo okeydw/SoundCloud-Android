@@ -175,11 +175,15 @@ object Playback {
             val from = p.currentMediaItemIndex + 1
             val upcoming = (from until p.mediaItemCount).map { p.getMediaItemAt(it) }
             val mixed = (upcoming + extraItems).shuffled()
-            if (from < p.mediaItemCount) p.removeMediaItems(from, p.mediaItemCount)
-            p.addMediaItems(mixed)
-            ShuffleQueue.widen(full)
+            runCatching {
+                if (from < p.mediaItemCount) p.removeMediaItems(from, p.mediaItemCount)
+                mixed.chunked(50).forEach { batch -> p.addMediaItems(batch) }
+                ShuffleQueue.widen(full)
+            }.onFailure { Logs.add("queue", "extend shuffle failed: ${it.javaClass.simpleName}") }
         } else {
-            p.addMediaItems(extraItems)
+            runCatching {
+                extraItems.chunked(50).forEach { batch -> p.addMediaItems(batch) }
+            }.onFailure { Logs.add("queue", "extend queue failed: ${it.javaClass.simpleName}") }
         }
         Logs.add("queue", "queue extended: +${extra.size} tracks")
     }

@@ -206,19 +206,37 @@ class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
             if (!storage) reachable = true
             val size = r.body?.contentLength() ?: -1L
             val unsized = size < 0
-            val suspect = (size in 1..SNIPPET_MAX_BYTES || isForcedHq(urn)) && urn != null && (expectedMs[urn] ?: 0L) > 45_000L
-            val fragmentedMp4 = if (!unsized && !suspect && !storage && position == 0L && cacheFile != null) {
+            val expected = urn?.let { expectedMs[it] } ?: 0L
+            if (position == 0L && !unsized && size > 0L && AudioProbe.tooSmall(size, expected)) {
+                r.close()
+                logAttempt(url, requested, "too little audio for ${expected / 1000}s", flight.started)
+                markBadUrl(url, urn, storage)
+                return false
+            }
+            val suspect = (size in 1..SNIPPET_MAX_BYTES || isForcedHq(urn)) && expected > 45_000L
+            val head = if (position == 0L && !unsized && !suspect && (expected > 45_000L || (!storage && cacheFile != null))) {
                 try {
-                    val head = r.peekBody(8).bytes()
-                    head.size >= 8 && head.copyOfRange(4, 8).decodeToString() == "ftyp" &&
-                        ClearMp4.needsRepair(r.peekBody(32_768).bytes())
+                    r.peekBody(65_536).bytes()
                 } catch (e: IOException) {
                     r.close()
                     if (e is java.io.InterruptedIOException && e !is java.net.SocketTimeoutException) throw e
                     logAttempt(url, requested, "header ${e.javaClass.simpleName}", flight.started)
                     return false
                 }
-            } else false
+            } else null
+            if (head != null && expected > 45_000L) {
+                val declared = ClearMp4.declaredDurationMs(head)
+                val tolerance = maxOf(4_000L, (expected * 0.04).toLong())
+                if (declared != null && declared + tolerance < expected) {
+                    r.close()
+                    logAttempt(url, requested, "short ${declared / 1000}s of ${expected / 1000}s", flight.started)
+                    markBadUrl(url, urn, storage)
+                    return false
+                }
+            }
+            val fragmentedMp4 = head != null && !storage && cacheFile != null &&
+                head.size >= 8 && head.copyOfRange(4, 8).decodeToString() == "ftyp" &&
+                ClearMp4.needsRepair(head)
             if (unsized && !suspect && !fragmentedMp4 && position == 0L && cacheFile != null) {
                 val parent = cacheFile.parentFile
                 parent?.mkdirs()
@@ -1235,10 +1253,18 @@ class ScDataSource(private val client: OkHttpClient) : BaseDataSource(true) {
             return false
         }
 
+        private fun markBadUrl(url: String, urn: String? = null, storage: Boolean = false) {
+            if (badSources.size > 300) badSources.clear()
+            val now = System.currentTimeMillis()
+            badSources[url] = now
+            if (storage && urn != null) {
+                storageUrlsFor(urn).forEach { badSources[it] = now }
+            }
+        }
+
         fun blameSource(urn: String) {
             val url = lastServed.remove(urn) ?: return
-            if (badSources.size > 300) badSources.clear()
-            badSources[url] = System.currentTimeMillis()
+            markBadUrl(url, urn, isStorage(url))
             val label = audioSourceLabel(url)
             Logs.add("stream", "source gave unplayable data → skip @$label${if (QualityLadder.tierOf(url).rank > 0) " ${QualityLadder.tierOf(url).label}" else ""}")
         }

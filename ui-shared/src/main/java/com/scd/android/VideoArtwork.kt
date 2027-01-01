@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -99,8 +100,8 @@ private suspend fun coverSources(urn: String, order: List<String>): List<CoverSt
 
 @Composable
 fun hasTrackVideo(urn: String?): Boolean {
-    if (!Prefs.videoArtwork || urn == null) return false
-    val order = VideoCovers.enabled(Prefs.videoOrder, Prefs.disabledVideoKinds)
+    if (urn == null || !TrackClipControl.isEnabled(urn)) return false
+    val order = VideoCovers.enabled(Prefs.videoOrder, Prefs.disabledVideoKinds).ifEmpty { VideoCovers.kinds }
     val revision = TrackVisuals.revision(urn)
     return key(urn, order) {
         produceState(false, revision, Downloads.isDownloaded(urn)) { value = coverSources(urn, order).isNotEmpty() }.value
@@ -108,7 +109,7 @@ fun hasTrackVideo(urn: String?): Boolean {
 }
 
 @Composable
-internal fun VideoArtwork(track: Track, modifier: Modifier, held: Boolean, onContent: (CoverContent) -> Unit) {
+fun VideoArtwork(track: Track, modifier: Modifier, held: Boolean, onContent: (CoverContent) -> Unit) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val urn = track.urn
     if (!lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -117,7 +118,7 @@ internal fun VideoArtwork(track: Track, modifier: Modifier, held: Boolean, onCon
     }
     val revision = TrackVisuals.revision(urn)
     val saved = Downloads.isDownloaded(urn)
-    val order = VideoCovers.enabled(Prefs.videoOrder, Prefs.disabledVideoKinds)
+    val order = VideoCovers.enabled(Prefs.videoOrder, Prefs.disabledVideoKinds).ifEmpty { VideoCovers.kinds }
     val sources by key(urn, order) {
         produceState<List<CoverStream>>(emptyList(), saved, revision) { value = coverSources(urn, order) }
     }
@@ -142,13 +143,82 @@ internal fun VideoArtwork(track: Track, modifier: Modifier, held: Boolean, onCon
 
 
 @Composable
+fun TrackClipChip(
+    urn: String?,
+    track: Track?,
+    glass: Boolean,
+    onUnavailable: (() -> Unit)? = null,
+) {
+    if (urn.isNullOrBlank()) return
+    val scope = rememberCoroutineScope()
+    val revision = TrackVisuals.revision(urn)
+    val isYt = YouTubeImport.isYouTube(urn)
+    var localReady by remember(urn, revision) { mutableStateOf(false) }
+    LaunchedEffect(urn, revision, Downloads.downloaded) {
+        localReady = TrackClipControl.hasLocalClip(urn)
+    }
+    val hasRemote = isYt || (track?.videos?.any { it.kind in VideoCovers.kinds } == true)
+    if (!localReady && !hasRemote) return
+
+    val busy = TrackClipControl.isDownloading(urn)
+    val active = TrackClipControl.isEnabled(urn) && localReady
+    val accent = if (glass) Color(Prefs.accent) else MaterialTheme.colorScheme.primary
+    val fg = when {
+        active -> accent
+        glass -> Color.White
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val bg = when {
+        active -> accent.copy(alpha = 0.22f)
+        glass -> Color.White.copy(alpha = 0.10f)
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val borderColor = if (active) accent.copy(alpha = 0.55f) else fg.copy(alpha = 0.18f)
+
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(bg)
+            .border(0.75.dp, borderColor, CircleShape)
+            .let { mod ->
+                if (busy) mod
+                else mod.then(
+                    Modifier.clickableNoRipple {
+                        when {
+                            localReady -> TrackClipControl.toggle(urn)
+                            track != null -> scope.launch {
+                                val ok = TrackClipControl.downloadClip(track)
+                                if (ok) localReady = true else onUnavailable?.invoke()
+                            }
+                        }
+                    },
+                )
+            }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(12.dp), color = accent, strokeWidth = 1.5.dp)
+            Text(stringResource(R.string.clip_downloading), color = fg, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        } else {
+            Icon(painterResource(R.drawable.ic_film), contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
+            Text(stringResource(R.string.clip_tag), color = fg, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        }
+    }
+}
+
+private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier =
+    this.then(Modifier.toggleable(value = false, role = Role.Button, onValueChange = { onClick() }))
+
+@Composable
 fun LyricsVideoBackground(
     urn: String,
     modifier: Modifier,
     scrim: Color,
     poster: @Composable () -> Unit = {},
 ) {
-    if (!Prefs.lyricsVideo || !Prefs.videoArtwork) {
+    if (!Prefs.lyricsVideo || !TrackClipControl.isEnabled(urn)) {
         poster()
         return
     }

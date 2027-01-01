@@ -25,6 +25,18 @@ object ThemeFonts {
         load(Prefs.themeFontPath)
     }
 
+    fun init(context: Context) {
+        val current = Prefs.themeFontPath?.takeIf { File(it).isFile }
+        val resolved = current ?: dir(context).listFiles()
+            ?.filter { it.isFile && it.extension.lowercase() in setOf("ttf", "otf", "ttc") }
+            ?.maxByOrNull { it.lastModified() }
+            ?.absolutePath
+        if (current == null && resolved != null) {
+            Prefs.changeThemeFont(resolved, Prefs.themeFontName.ifBlank { "Custom" })
+        }
+        load(resolved)
+    }
+
     private fun load(path: String?) {
         family = path?.let { p ->
             runCatching { FontFamily(Typeface.createFromFile(p)) }

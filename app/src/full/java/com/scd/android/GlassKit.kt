@@ -2,14 +2,19 @@ package com.scd.android
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -32,11 +37,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerInputScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -44,8 +55,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
@@ -57,14 +70,22 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+
+val LocalBackdropHaze = androidx.compose.runtime.staticCompositionLocalOf<HazeState?> { null }
 
 fun Modifier.softShadow(shape: Shape, radius: Dp, color: Color, offsetY: Dp = 0.dp): Modifier =
     if (radius <= 0.dp || color.alpha <= 0.001f || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P) this else drawWithCache {
@@ -85,6 +106,7 @@ fun Modifier.softShadow(shape: Shape, radius: Dp, color: Color, offsetY: Dp = 0.
         }
     }
 
+@Composable
 fun Modifier.glass(
     shape: Shape,
     p: GlassPalette,
@@ -92,10 +114,23 @@ fun Modifier.glass(
     tint: Color = Color.Unspecified,
     borderColor: Color = Color.Unspecified,
     sheen: Boolean = true,
+    blur: Boolean = true,
 ): Modifier {
+    val fx = LocalFx.current
+    val haze = if (blur && fx.blur && !OledGuard.pureBlackActive(p.dark, Prefs.oledPureBlack)) LocalBackdropHaze.current else null
     var m = this
     if (shadow > 0.dp && p.glow.alpha > 0.001f) m = m.softShadow(shape, shadow, Color.Black.copy(alpha = if (p.dark) 0.45f else 0.14f), shadow / 3)
-    m = m.clip(shape).background(Brush.verticalGradient(listOf(p.fillTop, p.fillMid, p.fillBottom)))
+    m = m.clip(shape)
+    if (haze != null) {
+        m = m.hazeEffect(haze) {
+            blurEnabled = true
+            blurRadius = (18f * fx.blurScale).dp
+            backgroundColor = p.bg
+            tints = listOf(HazeTint(p.bg.copy(alpha = if (p.dark) 0.24f else 0.18f)))
+            noiseFactor = 0.03f
+        }
+    }
+    m = m.background(Brush.verticalGradient(listOf(p.fillTop, p.fillMid, p.fillBottom)))
     if (tint.isSpecified) {
         m = m.background(Brush.linearGradient(listOf(tint, Color.Transparent), start = Offset.Zero, end = Offset.Infinite))
     }
@@ -124,8 +159,8 @@ fun Modifier.pressable(enabled: Boolean = true, onClick: () -> Unit): Modifier {
     val pressed by source.collectIsPressedAsState()
     val motion = LocalFx.current.motion
     val scale by animateFloatAsState(
-        if (motion && pressed) 0.97f else 1f,
-        tween(if (motion) 140 else 0, easing = EaseSnap),
+        if (motion && pressed) 0.89f else 1f,
+        if (motion) spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow) else snap(),
         label = "press",
     )
     return graphicsLayer {
@@ -487,6 +522,95 @@ fun Artwork(model: Any?, modifier: Modifier, corner: Dp = 12.dp) {
 fun GlassDivider(modifier: Modifier = Modifier) {
     val p = LocalGlass.current
     Box(modifier.fillMaxWidth().height(0.75.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, p.border, Color.Transparent))))
+}
+
+@Composable
+fun MarqueeFadeText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign = TextAlign.Start,
+    fadeWidth: Dp = 36.dp,
+) {
+    val measurer = rememberTextMeasurer()
+    val measuredWidth = remember(text, style) {
+        measurer.measure(text, style = style, maxLines = 1, softWrap = false).size.width
+    }
+    var boxWidth by remember { mutableIntStateOf(0) }
+    val overflows = boxWidth > 0 && measuredWidth > boxWidth
+    val boxAlign = when {
+        overflows -> Alignment.CenterStart
+        textAlign == TextAlign.Center -> Alignment.Center
+        textAlign == TextAlign.End || textAlign == TextAlign.Right -> Alignment.CenterEnd
+        else -> Alignment.CenterStart
+    }
+    Box(
+        modifier
+            .onSizeChanged { boxWidth = it.width }
+            .then(
+                if (overflows) {
+                    Modifier
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            val fadePx = fadeWidth.toPx().coerceAtMost(size.width * 0.35f)
+                            val startFrac = ((size.width - fadePx) / size.width).coerceIn(0f, 1f)
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    0f to Color.Black,
+                                    startFrac to Color.Black,
+                                    1f to Color.Transparent,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
+                } else Modifier,
+            ),
+        contentAlignment = boxAlign,
+    ) {
+        Text(
+            text = text,
+            style = style,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            textAlign = textAlign,
+            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+        )
+    }
+}
+
+suspend fun PointerInputScope.detectMultiTapGestures(
+    timeoutMs: Long = 260L,
+    onSingleTap: (() -> Unit)? = null,
+    onDoubleTap: (() -> Unit)? = null,
+    onTripleTap: (() -> Unit)? = null,
+) = coroutineScope {
+    val scope = this
+    var count = 0
+    var pending: Job? = null
+    this@detectMultiTapGestures.detectTapGestures(
+        onTap = {
+            pending?.cancel()
+            count++
+            if (count >= 3 && onTripleTap != null) {
+                count = 0
+                onTripleTap()
+            } else {
+                pending = scope.launch {
+                    delay(timeoutMs)
+                    val taps = count
+                    count = 0
+                    when (taps) {
+                        1 -> onSingleTap?.invoke()
+                        2 -> onDoubleTap?.invoke()
+                        else -> (onTripleTap ?: onDoubleTap)?.invoke()
+                    }
+                }
+            }
+        },
+    )
 }
 
 

@@ -426,6 +426,11 @@ fun TrackActionsSheet(track: Track, onDismiss: () -> Unit, onRemove: (() -> Unit
     val p = LocalGlass.current
     var picking by remember { mutableStateOf(false) }
     var blocking by remember { mutableStateOf(false) }
+    var editingLocal by remember { mutableStateOf(false) }
+    if (editingLocal) {
+        LocalTrackEditDialog(track, onDismiss = { editingLocal = false; onDismiss() })
+        return
+    }
     if (picking) {
         PlaylistPickerSheet(track, onDismiss = onDismiss)
         return
@@ -475,6 +480,9 @@ fun TrackActionsSheet(track: Track, onDismiss: () -> Unit, onRemove: (() -> Unit
             }
         }
         SheetAction(R.drawable.ic_plus, stringResource(R.string.add_to_playlist)) { picking = true }
+        if (LocalAudio.isLocal(track.urn)) {
+            SheetAction(R.drawable.ic_edit, stringResource(R.string.local_audio_edit)) { editingLocal = true }
+        }
         val liked = Likes.isLiked(track.urn)
         if (!track.external) SheetAction(if (liked) R.drawable.ic_heart_filled else R.drawable.ic_heart, stringResource(if (liked) R.string.notif_unlike else R.string.notif_like)) {
             onDismiss()

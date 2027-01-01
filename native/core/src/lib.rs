@@ -11,7 +11,9 @@ use std::time::Duration;
 use tokio::runtime::Runtime;
 use tokio::sync::watch;
 
+pub mod dsp;
 mod pages;
+pub use dsp::*;
 #[cfg(test)]
 mod transport_tests;
 static CORE: OnceLock<Core> = OnceLock::new();

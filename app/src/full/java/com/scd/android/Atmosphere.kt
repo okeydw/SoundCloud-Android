@@ -133,6 +133,10 @@ fun Backdrop(
     active: Boolean = true,
 ) {
     val p = LocalGlass.current
+    if (OledGuard.pureBlackActive(p.dark, Prefs.oledPureBlack)) {
+        Box(modifier.fillMaxSize().background(Color.Black))
+        return
+    }
     val fx = LocalFx.current
     val drawOrbs = fx.glow && fx.orbs > 0
     val drawStars = stars && fx.stars
@@ -177,6 +181,7 @@ fun Backdrop(
                     val alpha = (if (p.dark) 0.26f else 0.24f) * intensity * (if (p.bgColors != null) 0.55f else 1f)
                     val blend = if (p.dark) BlendMode.Screen else BlendMode.SrcOver
                     if (drawOrbs) {
+                        val orbTime = if (fx.drift) t else 0f
                         val count = orbColors.size.coerceAtMost(3)
                         for (i in 0 until count) {
                             val bx: Float
@@ -188,7 +193,7 @@ fun Backdrop(
                                 1 -> { bx = w * 0.95f; by = h * 0.42f; radius = w * 0.75f; period = 32f }
                                 else -> { bx = w * 0.25f; by = h * 0.92f; radius = w * 0.8f; period = 36f }
                             }
-                            val phase = (t / period) * 2f * PI.toFloat() + i * 1.7f
+                            val phase = (orbTime / period) * 2f * PI.toFloat() + i * 1.7f
                             val center = Offset(bx + cos(phase) * w * 0.04f, by + sin(phase) * w * 0.05f)
                             val r = radius * (1f + 0.04f * sin(phase * 0.5f))
                             val c = orbColors[i]

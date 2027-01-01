@@ -235,18 +235,71 @@ object MediaCache {
     @Volatile internal var visualEpoch = 0L
         private set
 
+    private fun isClipFile(file: File): Boolean {
+        val parentName = file.parentFile?.name.orEmpty()
+        return parentName.endsWith(".videos") || file.name.endsWith(".video") || file.name.endsWith(".video.mp4")
+    }
+
+    private fun clipFiles(context: Context): List<File> {
+        val result = mutableListOf<File>()
+        val dirs = linkedSetOf<File>()
+        val cacheVisuals = File(context.cacheDir, "track-visuals")
+        if (cacheVisuals.isDirectory) dirs += cacheVisuals
+        val internalDownloads = File(context.filesDir, "downloads")
+        if (internalDownloads.isDirectory) dirs += internalDownloads
+        runCatching {
+            Downloads.tracks().forEach { t ->
+                Downloads.localFile(t.urn)?.parentFile?.takeIf { it.isDirectory }?.let { dirs += it }
+            }
+        }
+        for (dir in dirs) {
+            dir.walkBottomUp().forEach { f ->
+                if (f.isFile && ".part" !in f.name && isClipFile(f)) result += f
+            }
+        }
+        return result.distinctBy { it.absolutePath }
+    }
+
+    fun clipsSizeBytes(context: Context): Long =
+        runCatching { clipFiles(context).sumOf { it.length() } }.getOrDefault(0L)
+
+    fun cachedClipsSizeBytes(context: Context): Long = runCatching {
+        val dir = File(context.cacheDir, "track-visuals")
+        if (!dir.isDirectory) return@runCatching 0L
+        dir.walkBottomUp().filter { it.isFile && ".part" !in it.name && isClipFile(it) }.sumOf { it.length() }
+    }.getOrDefault(0L)
+
+    fun clearClips(context: Context): Long {
+        visualEpoch++
+        val files = runCatching { clipFiles(context) }.getOrDefault(emptyList())
+        var freed = 0L
+        val parents = mutableSetOf<File>()
+        for (file in files) {
+            val size = file.length()
+            if (file.delete()) {
+                freed += size
+                file.parentFile?.let { parents += it }
+            }
+        }
+        for (parent in parents) {
+            if (parent.name.endsWith(".videos") && parent.list().isNullOrEmpty()) parent.delete()
+        }
+        TrackClipControl.clearOverrides()
+        return freed
+    }
+
     internal fun pruneVisuals(context: Context, clear: Boolean = false) {
         if (clear) visualEpoch++
         val active = NowPlaying.urn?.let { Downloads.visualCacheAudio(it).nameWithoutExtension }
         val dir = File(context.cacheDir, "track-visuals")
         if (!dir.isDirectory) return
-        val files = dir.walkBottomUp().filter { it.isFile && ".part" !in it.name }.sortedBy { it.lastModified() }.toList()
+        val files = dir.walkBottomUp().filter { it.isFile && ".part" !in it.name && !isClipFile(it) }.sortedBy { it.lastModified() }.toList()
         var total = files.sumOf { it.length() }
         val budget = Prefs.cacheLimit.let { if (it == CacheLimits.UNLIMITED) Long.MAX_VALUE else it / 5 }
         val cutoff = if (Prefs.cacheDays > 0) System.currentTimeMillis() - Prefs.cacheDays * 86_400_000L else 0L
         var deleted = false
         for (file in files) {
-            if (!clear && active != null && (file.nameWithoutExtension == active || file.parentFile?.name == "$active.videos")) continue
+            if (!clear && active != null && file.nameWithoutExtension == active) continue
             if (clear || file.lastModified() < cutoff || total > budget) {
                 val size = file.length()
                 if (file.delete()) {

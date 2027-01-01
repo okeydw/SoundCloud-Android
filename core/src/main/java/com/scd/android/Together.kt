@@ -68,7 +68,13 @@ data class RoomView(
     val online: List<String> = emptyList(),
     val serverNow: Double = 0.0,
     @SerialName("public") val isPublic: Boolean? = null,
-)
+    val capacity: Int? = null,
+    val maxListeners: Int? = null,
+    val starHost: Boolean = false,
+) {
+    fun effectiveCapacity(hostHasStar: Boolean): Int =
+        capacity?.takeIf { it > 0 } ?: maxListeners?.takeIf { it > 0 } ?: Together.capacityFor(starHost || hostHasStar)
+}
 
 @Serializable
 data class OpenRoomTrack(
@@ -78,17 +84,71 @@ data class OpenRoomTrack(
 )
 
 @Serializable
+data class OpenRoomCover(
+    val url: String = "",
+)
+
+@Serializable
+data class OpenRoomBackdrop(
+    val preset: String? = null,
+    val tone: String? = null,
+)
+
+@Serializable
 data class OpenRoom(
     val hostId: String = "",
     val hostName: String = "",
     val hostAvatarUrl: String? = null,
+    val title: String? = null,
+    val starHost: Boolean = false,
+    val cover: OpenRoomCover? = null,
+    val backdrop: OpenRoomBackdrop? = null,
     val status: String = Together.IDLE,
     val track: OpenRoomTrack? = null,
     val listeners: Int = 0,
-    val capacity: Int = Together.ROOM_CAPACITY,
+    val capacity: Int? = null,
     val full: Boolean = false,
     val createdAt: Double = 0.0,
+) {
+    val hostUrn: String get() = hostUrnOf(hostId)
+    val effectiveCapacity: Int get() = capacity?.takeIf { it > 0 } ?: Together.capacityFor(starHost)
+    val hasVisual: Boolean get() = !cover?.url.isNullOrBlank() || !backdrop?.preset.isNullOrBlank() || !backdrop?.tone.isNullOrBlank()
+}
+
+fun hostUrnOf(id: String): String {
+    val clean = id.trim()
+    return if (clean.startsWith("soundcloud:users:")) clean else "soundcloud:users:$clean"
+}
+
+@Serializable
+data class LiveActivityTag(
+    val role: String? = null,
+    val custom_label: String? = null,
+    val gradient: String? = null,
+    val style: String? = null,
+    val active_tag_id: String? = null,
 )
+
+@Serializable
+data class LiveActivityApiItem(
+    val user_urn: String = "",
+    val username: String = "",
+    val avatar_url: String? = null,
+    val track_urn: String = "",
+    val title: String = "",
+    val artist: String = "",
+    val artwork_url: String? = null,
+    val room_host_id: String? = null,
+    val room_listeners: Int? = null,
+    val room_max_listeners: Int? = null,
+    val has_star: Boolean = false,
+    val has_nick_style: Boolean = false,
+    val tag: LiveActivityTag? = null,
+    val updated_secs_ago: Long = 0L,
+)
+
+@Serializable
+private data class LiveActivityResponse(val items: List<LiveActivityApiItem> = emptyList())
 
 @Serializable
 private data class OpenRoomsPage(val collection: List<OpenRoom> = emptyList())
@@ -182,6 +242,9 @@ private object RoomsApi {
 
     suspend fun open(): List<OpenRoom> =
         json.decodeFromString(OpenRoomsPage.serializer(), raw("GET", "/rooms/public")).collection
+
+    suspend fun liveActivity(): List<LiveActivityApiItem> =
+        json.decodeFromString(LiveActivityResponse.serializer(), raw("GET", "/activity/live")).items
 }
 
 private typealias JsonObjectBuilderScope = kotlinx.serialization.json.JsonObjectBuilder.() -> Unit
@@ -192,7 +255,10 @@ object Together {
     const val PLAYING = "playing"
     const val PAUSED = "paused"
     const val ROOM_CAPACITY = 10
+    const val STAR_ROOM_CAPACITY = 30
     const val CODE_LENGTH = 6
+
+    fun capacityFor(star: Boolean): Int = if (star) STAR_ROOM_CAPACITY else ROOM_CAPACITY
 
     enum class Phase { IDLE, CONNECTING, LIVE, RECONNECTING }
     enum class Sync { SYNCED, CATCHING_UP, WAITING }
@@ -366,6 +432,9 @@ object Together {
     suspend fun joinOpen(hostId: String) = withContext(Dispatchers.Main) { enter { RoomsApi.joinOpen(hostId) } }
 
     suspend fun openRooms(): List<OpenRoom> = RoomsApi.open()
+
+    suspend fun liveActivity(): List<LiveActivityApiItem> =
+        runCatching { RoomsApi.liveActivity() }.getOrDefault(emptyList())
 
     suspend fun setPublic(open: Boolean) = withContext(Dispatchers.Main) {
         val current = room ?: return@withContext

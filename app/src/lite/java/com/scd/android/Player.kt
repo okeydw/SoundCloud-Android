@@ -8,8 +8,10 @@ import androidx.compose.foundation.horizontalScroll
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -21,6 +23,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -55,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -89,6 +93,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -110,57 +115,89 @@ fun PlayerBar(controller: MediaController?, videoVisible: Boolean, onExpand: () 
     if (title.isEmpty()) return
 
     val surface = MaterialTheme.colorScheme.surfaceVariant
+    val pureBlack = OledGuard.pureBlackActive(isAppDark(), Prefs.oledPureBlack)
     val tintTarget = rememberArtworkColor(artworkUri)
     val barColor by animateColorAsState(
-        tintTarget.copy(alpha = 0.45f).compositeOver(surface),
+        if (pureBlack) Color.Black else tintTarget.copy(alpha = 0.45f).compositeOver(surface),
         tween(800),
         label = "barTint",
     )
 
     val preview = rememberQueuePreview(controller)
     val swipe = rememberTrackSwipeFade(preview)
-    val drag = remember { Animatable(0f) }
+    val currentPreview by rememberUpdatedState(preview)
+    val currentController by rememberUpdatedState(controller)
+    val currentOnExpand by rememberUpdatedState(onExpand)
+    var dragPx by remember { mutableFloatStateOf(0f) }
+    var dragJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
-    var dragTotal by remember { mutableStateOf(0f) }
+    LaunchedEffect(currentUrn) {
+        dragJob?.cancel()
+        dragJob = null
+        dragPx = 0f
+    }
 
-    Surface(
-        modifier = Modifier.offset { IntOffset(drag.value.roundToInt(), 0) },
-        color = barColor.copy(alpha = barColor.alpha * Prefs.footerAlpha),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragStart = { dragTotal = 0f },
-                        onVerticalDrag = { _, dy -> dragTotal += dy },
-                        onDragEnd = { if (dragTotal < -60f) onExpand() },
-                    )
-                },
-        ) {
-            Row(
-                Modifier.fillMaxWidth().pointerInput(currentUrn, preview) {
-                    val threshold = 80.dp.toPx()
-                    detectHorizontalDragGestures(
-                        onDragStart = { swipe.begin(preview, threshold) },
-                        onDragCancel = {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .pointerInput(currentUrn) {
+                val threshold = 80.dp.toPx()
+                val maxDrag = 120.dp.toPx()
+                val slop = viewConfiguration.touchSlop
+                var total = Offset.Zero
+                var axis = 0
+                detectDragGestures(
+                    onDragStart = {
+                        dragJob?.cancel()
+                        dragJob = null
+                        total = Offset.Zero
+                        axis = 0
+                    },
+                    onDragEnd = {
+                        if (axis == 2 && total.y < -60f) {
+                            currentOnExpand()
+                        } else if (axis == 1) {
+                            swipe.finish(currentController)
+                            val from = dragPx
+                            dragJob = scope.launch {
+                                animate(from, 0f, animationSpec = tween(320, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) { v, _ -> dragPx = v }
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        if (axis == 1) {
                             swipe.cancel()
-                            scope.launch { drag.animateTo(0f, tween(380, easing = androidx.compose.animation.core.CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) }
-                        },
-                        onHorizontalDrag = { change, dx ->
-                            change.consume()
-                            swipe.drag(dx)
-                            scope.launch { drag.snapTo(swipe.distance * 0.6f) }
-                        },
-                        onDragEnd = {
-                            swipe.finish(controller)
-                            scope.launch { drag.animateTo(0f, tween(380, easing = androidx.compose.animation.core.CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) }
-                        },
-                    )
-                },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+                            val from = dragPx
+                            dragJob = scope.launch {
+                                animate(from, 0f, animationSpec = tween(320, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))) { v, _ -> dragPx = v }
+                            }
+                        }
+                    },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        total += amount
+                        if (axis == 0 && (abs(total.x) > slop || abs(total.y) > slop)) {
+                            axis = if (abs(total.x) >= abs(total.y)) 1 else 2
+                            if (axis == 1) swipe.begin(currentPreview, threshold, threshold, maxDrag)
+                        }
+                        if (axis == 1) {
+                            swipe.drag(amount.x)
+                            dragPx = (swipe.distance * 0.55f).coerceIn(-maxDrag * 0.55f, maxDrag * 0.55f)
+                        }
+                    },
+                )
+            },
+    ) {
+        Surface(
+            modifier = Modifier.graphicsLayer { translationX = dragPx },
+            color = if (pureBlack) Color.Black else barColor.copy(alpha = barColor.alpha * Prefs.footerAlpha),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Row(Modifier.weight(1f).clickable(onClick = onExpand).padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         TrackCoverPager(swipe, preview, Modifier.size(40.dp), corner = 4.dp, fade = true, playVideo = videoVisible) { md ->
@@ -185,8 +222,9 @@ fun PlayerBar(controller: MediaController?, videoVisible: Boolean, onExpand: () 
                             iconLabel(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
                         )
                     }
+                }
+                MiniProgress()
             }
-            MiniProgress()
         }
     }
 }
@@ -316,6 +354,7 @@ fun NowPlayingScreen(
     val repeatMode = NowPlaying.repeatMode
 
     var showLyrics by remember { mutableStateOf(false) }
+    var showComments by remember { mutableStateOf(false) }
     var showEq by remember { mutableStateOf(false) }
     androidx.compose.runtime.DisposableEffect(Unit) {
         NowPlaying.finePosition = true
@@ -412,6 +451,13 @@ fun NowPlayingScreen(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         KeepPlayerAwake()
+        val pureBlack = OledGuard.pureBlackActive(isAppDark(), Prefs.oledPureBlack)
+        val oled = rememberOledPlayerState(
+            active = !showLyrics && !showEq && !showQueue && !showSleep &&
+                !showTogether && !showOutput && artistChoices == null && picking == null,
+        )
+        val oledBgAlpha by animateFloatAsState(if (oled.idleDimmed) 1f else 0f, tween(600), label = "oledBg")
+        val oledSecAlpha by animateFloatAsState(if (oled.idleDimmed) OledGuard.IDLE_SECONDARY_ALPHA else 1f, tween(600), label = "oledSec")
         val videoTrack = fullTrack ?: controller.currentMediaItem?.toTrackOrNull()
         val hasClip = hasTrackVideo(NowPlaying.urn)
         val backgroundClip = hasClip && Prefs.videoBehind
@@ -424,6 +470,7 @@ fun NowPlayingScreen(
             Box(
                 Modifier
                     .fillMaxSize()
+                    .oledTouchReset(oled.onTouch)
                     .offset { IntOffset(0, offsetY.value.roundToInt().coerceAtLeast(0)) },
             ) {
                 if (immersive || backgroundClip) {
@@ -448,6 +495,8 @@ fun NowPlayingScreen(
                                 )
                             )
                     )
+                } else if (pureBlack) {
+                    Box(Modifier.fillMaxSize().background(Color.Black))
                 } else if (useAppBackground) {
                     Box(Modifier.fillMaxSize().background(background)) {
                         AppBackground(
@@ -472,10 +521,17 @@ fun NowPlayingScreen(
                             )
                     )
                 }
+                if (oledBgAlpha > 0f) {
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = oledBgAlpha }.background(Color.Black))
+                }
 
                 Column(
                     Modifier
                         .fillMaxSize()
+                        .graphicsLayer {
+                            translationX = oled.shiftXdp.dp.toPx()
+                            translationY = oled.shiftYdp.dp.toPx()
+                        }
                         .systemBarsPadding()
                         .pointerInput(Unit) {
                             detectVerticalDragGestures(
@@ -503,7 +559,7 @@ fun NowPlayingScreen(
                     val hasTrack = currentUrn != null
 
                     Row(
-                        Modifier.fillMaxWidth().padding(top = 12.dp),
+                        Modifier.fillMaxWidth().padding(top = 12.dp).graphicsLayer { alpha = oledSecAlpha },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(onClick = onClose, modifier = Modifier.artworkHalo(immersive, titleColor)) {
@@ -694,7 +750,19 @@ fun NowPlayingScreen(
 
                     if (currentUrn != null) {
                         Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TrackClipChip(
+                                urn = currentUrn,
+                                track = fullTrack?.takeIf { it.urn == currentUrn } ?: controller.currentMediaItem?.toTrackOrNull(),
+                                glass = false,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(Modifier.graphicsLayer { alpha = oledSecAlpha }, verticalAlignment = Alignment.CenterVertically) {
                             val disliked = Dislikes.isDisliked(currentUrn)
                             if (isScUrn(currentUrn)) {
                                 controller.currentMediaItem?.toTrackOrNull()?.let { track ->
@@ -741,6 +809,11 @@ fun NowPlayingScreen(
                             if (!Prefs.offline || YouTubeImport.isYouTube(currentUrn)) {
                                 IconButton(onClick = { showLyrics = true }) {
                                     Icon(painterResource(R.drawable.ic_lyrics), iconLabel(R.drawable.ic_lyrics), tint = subColor, modifier = Modifier.size(22.dp))
+                                }
+                            }
+                            if (!Prefs.offline && isScUrn(currentUrn)) {
+                                IconButton(onClick = { showComments = true }) {
+                                    Icon(painterResource(R.drawable.ic_comment), stringResource(R.string.comments_title), tint = subColor, modifier = Modifier.size(21.dp))
                                 }
                             }
                             IconButton(onClick = { showEq = true }) {
@@ -865,6 +938,15 @@ fun NowPlayingScreen(
             title = title,
             controller = controller,
             onClose = { showLyrics = false },
+        )
+    }
+    if (showComments && urnForExtras != null && isScUrn(urnForExtras)) {
+        TrackCommentsSheet(
+            urn = urnForExtras,
+            title = title,
+            glass = false,
+            onSeek = { ms -> controller.seekTo(ms) },
+            onDismiss = { showComments = false },
         )
     }
     if (showOutput) AudioOutputDialog(onDismiss = { showOutput = false })

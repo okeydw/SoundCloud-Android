@@ -85,6 +85,7 @@ class PlaybackService : MediaLibraryService() {
                 .setAudioAttributes(attributes, ownsFocus)
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_LOCAL)
+                .setReleaseTimeoutMs(500L)
                 .build().also {
                     it.addListener(object : Player.Listener {
                         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -232,6 +233,33 @@ class PlaybackService : MediaLibraryService() {
         scope.launch(Dispatchers.Main) {
             androidx.compose.runtime.snapshotFlow { Triple(Prefs.playbackRate, Prefs.pitchMode, Prefs.pitchSemitones) }
                 .collect { (rate, mode, semi) -> player.playbackParameters = SpeedPitch.parameters(rate, mode, semi) }
+        }
+        scope.launch(Dispatchers.Main) {
+            androidx.compose.runtime.snapshotFlow {
+                listOf(
+                    Prefs.eqEnabled,
+                    Prefs.fxReverb,
+                    Prefs.fxEightD,
+                    Prefs.fxBassDb,
+                    Prefs.star,
+                    Prefs.normalizeVolume,
+                    Prefs.playbackRate,
+                    Prefs.pitchSemitones,
+                    Prefs.crossfade,
+                    Together.room != null,
+                )
+            }.collect {
+                val allow = AudioOffloadPolicy.canOffload(
+                    eqEnabled = EqLive.params.enabled,
+                    fxActive = SoundFxLive.params.active,
+                    normalizeVolume = Prefs.normalizeVolume,
+                    playbackRate = Prefs.playbackRate,
+                    pitchSemitones = Prefs.pitchSemitones,
+                    crossfade = Prefs.crossfade,
+                    inTogetherRoom = Together.room != null,
+                )
+                player.updateAudioOffload(allow)
+            }
         }
         Together.attachPlayer(player)
         fun route() {

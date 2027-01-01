@@ -1,6 +1,7 @@
 <p align="center">
 <a href="import.md"><img src="https://img.shields.io/badge/RU-0048FF?style=flat-square" alt="Русский"/></a>
 <a href="import.en.md"><img src="https://img.shields.io/badge/EN-777777?style=flat-square" alt="English"/></a>
+<a href="import.uk.md"><img src="https://img.shields.io/badge/UK-777777?style=flat-square" alt="Українська"/></a>
 <a href="import.be.md"><img src="https://img.shields.io/badge/BE-777777?style=flat-square" alt="Беларуская"/></a>
 <a href="import.zh.md"><img src="https://img.shields.io/badge/ZH-777777?style=flat-square" alt="中文"/></a>
 <a href="import.de.md"><img src="https://img.shields.io/badge/DE-777777?style=flat-square" alt="Deutsch"/></a>
@@ -76,3 +77,12 @@
 Есть автоматический вход, можете попробовать.
 
 Чтобы сменить аккаунт, нажимаем **Забыть аккаунт** и войди заново.
+
+## VK Music
+
+1. Открываем **Настройки -> Импорт -> VK Музыка**.
+2. Нажми **Войти через VK** (откроется браузер) или выбери автоматический вход внутри приложения.
+3. После входа скопируй полный адрес страницы, на которую тебя перенаправит, вернись в приложение и нажми **Вставить ссылку** (или вставь токен вручную в поле выше).
+4. После проверки появится карточка аккаунта. Нажми **Импортировать лайки** (при желании включи скачивание треков).
+
+Токен хранится только на устройстве. Чтобы сменить аккаунт, нажми **Забыть аккаунт**.

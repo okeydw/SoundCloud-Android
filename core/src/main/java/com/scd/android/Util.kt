@@ -211,12 +211,27 @@ fun Track.artModel(size: String = "t500x500"): Any? =
     Downloads.artPathOrNull(urn)?.let { File(it) } ?: VideoCovers.displayUrl(this, size)
 
 fun isNewerVersion(latest: String, current: String): Boolean {
-    fun parts(s: String) = s.trimStart('v', 'V').split('.', '-', '+').mapNotNull { it.toIntOrNull() }
-    val a = parts(latest)
-    val b = parts(current)
+    fun nums(s: String) = s.split('.', '+').mapNotNull { it.toIntOrNull() }
+    fun split(s: String): Pair<List<Int>, String?> {
+        val clean = s.trimStart('v', 'V')
+        val idx = clean.indexOf('-')
+        return if (idx < 0) nums(clean) to null else nums(clean.substring(0, idx)) to clean.substring(idx + 1)
+    }
+    val (a, aPre) = split(latest)
+    val (b, bPre) = split(current)
     for (i in 0 until maxOf(a.size, b.size)) {
         val x = a.getOrElse(i) { 0 }
         val y = b.getOrElse(i) { 0 }
+        if (x != y) return x > y
+    }
+    if (aPre == null && bPre != null) return true
+    if (aPre != null && bPre == null) return false
+    if (aPre == null || bPre == null) return false
+    val ap = nums(aPre)
+    val bp = nums(bPre)
+    for (i in 0 until maxOf(ap.size, bp.size)) {
+        val x = ap.getOrElse(i) { 0 }
+        val y = bp.getOrElse(i) { 0 }
         if (x != y) return x > y
     }
     return false
